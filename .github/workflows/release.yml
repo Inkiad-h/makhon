@@ -1,0 +1,53 @@
+name: Release
+
+# Publishing a GitHub release builds Makhon from that tag and attaches the installer, the zip
+# and their SHA-256 checksums. Files already on the release are replaced.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and upload to (for example v0.1.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Build and test
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Check the version matches the tag
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          if (-not (Test-Path "dist/Makhon-$version-Setup.exe")) { throw "dist/Makhon-$version-Setup.exe is missing: does Cargo.toml say $version?" }
+
+      - name: Upload to the release
+        shell: pwsh
+        run: |
+          Set-Location dist
+          $files = Get-ChildItem Makhon-*-Setup.exe, Makhon-*-x64.zip
+          $files | ForEach-Object { "{0} *{1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content SHA256SUMS.txt -Encoding ascii
+          gh release upload $env:TAG $files.Name SHA256SUMS.txt --clobber

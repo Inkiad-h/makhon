@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Makhon.Settings.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Makhon.Settings"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer>
+        <StackPanel Padding="36,12,36,36" MaxWidth="1000" Spacing="{StaticResource SettingsCardSpacing}">
+            <TextBlock Text="Settings" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Makhon itself: how it looks, the engine, and your settings file."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+
+            <TextBlock Text="Appearance" Style="{StaticResource SectionHeaderStyle}" />
+            <tk:SettingsCard Header="App theme" Description="Light or dark for this window and the on-screen notes. By default it follows your Windows setting.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE790;" /></tk:SettingsCard.HeaderIcon>
+                <ComboBox MinWidth="200" SelectedIndex="{x:Bind VM.ThemeIndex, Mode=TwoWay}">
+                    <x:String>Use system setting</x:String>
+                    <x:String>Light</x:String>
+                    <x:String>Dark</x:String>
+                </ComboBox>
+            </tk:SettingsCard>
+
+            <TextBlock Text="Engine" Style="{StaticResource SectionHeaderStyle}" />
+            <tk:SettingsCard Header="Makhon engine" Description="{x:Bind EngineText(VM.CoreRunning), Mode=OneWay}">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE9F5;" /></tk:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Start" Click="Start_Click" Visibility="{x:Bind local:Fmt.Hide(VM.CoreRunning), Mode=OneWay}" />
+                    <Button Content="Quit Makhon" Click="Quit_Click" Visibility="{x:Bind local:Fmt.Show(VM.CoreRunning), Mode=OneWay}" />
+                </StackPanel>
+            </tk:SettingsCard>
+
+            <TextBlock Text="Backup" Style="{StaticResource SectionHeaderStyle}" />
+            <tk:SettingsCard Header="Export settings" Description="Save everything, including per-app and per-mouse rules and the theme, as one file.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEDE1;" /></tk:SettingsCard.HeaderIcon>
+                <Button Content="Export…" Click="Export_Click" MinWidth="120" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Import settings" Description="Replace all your settings with ones from a file you exported.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8B5;" /></tk:SettingsCard.HeaderIcon>
+                <Button Content="Import…" Click="Import_Click" MinWidth="120" />
+            </tk:SettingsCard>
+            <InfoBar x:Name="BackupInfo" IsClosable="True" Margin="0,4,0,0" />
+            <tk:SettingsCard Header="Settings file" Description="Plain JSON, shared by the engine and this window. Open its folder." IsClickEnabled="True" Click="OpenFolder_Click">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8B7;" /></tk:SettingsCard.HeaderIcon>
+                <tk:SettingsCard.ActionIcon><FontIcon Glyph="&#xE8A7;" /></tk:SettingsCard.ActionIcon>
+            </tk:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

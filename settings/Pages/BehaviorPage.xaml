@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Makhon.Settings.Pages.BehaviorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Makhon.Settings"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer>
+        <StackPanel Padding="36,12,36,36" MaxWidth="1000" Spacing="{StaticResource SettingsCardSpacing}">
+            <TextBlock Text="Behaviour" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Direction, keys, shortcuts, and when Makhon steps aside."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+
+            <TextBlock Text="Direction" Style="{StaticResource SectionHeaderStyle}" />
+            <tk:SettingsCard Header="Reverse vertical scrolling" Description="Natural scrolling: the page follows your finger, like a touchpad.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8CB;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.ReverseVertical, Mode=TwoWay}" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Reverse horizontal scrolling">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8AB;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.ReverseHorizontal, Mode=TwoWay}" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Smooth sideways scrolling" Description="Tilt wheels and Shift + scroll glide sideways too.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE72A;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.HorizontalSmoothing, Mode=TwoWay}" />
+            </tk:SettingsCard>
+
+            <TextBlock Text="Keys while scrolling" Style="{StaticResource SectionHeaderStyle}" />
+            <TextBlock Text="Hold keys while you turn the wheel. Open a row to change its keys."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="1,-4,0,8" TextWrapping="Wrap" />
+
+            <tk:SettingsExpander Header="Precise scrolling" Description="{x:Bind PreciseText(VM.PreciseKeys), Mode=OneWay}">
+                <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE7B5;" /></tk:SettingsExpander.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.PrecisionEnabled, Mode=TwoWay}" />
+                <tk:SettingsExpander.Items>
+                    <tk:SettingsCard Header="Keys" IsEnabled="{x:Bind VM.PrecisionEnabled, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <ToggleButton Content="Ctrl" Tag="precise|Ctrl" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.PreciseKeys, 'Ctrl'), Mode=OneWay}" />
+                            <ToggleButton Content="Alt" Tag="precise|Alt" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.PreciseKeys, 'Alt'), Mode=OneWay}" />
+                            <ToggleButton Content="Shift" Tag="precise|Shift" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.PreciseKeys, 'Shift'), Mode=OneWay}" />
+                            <ToggleButton Content="Win" Tag="precise|Win" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.PreciseKeys, 'Win'), Mode=OneWay}" />
+                            <TextBlock Text="+ scroll" Style="{StaticResource KeyPlusStyle}" />
+                        </StackPanel>
+                    </tk:SettingsCard>
+                    <tk:SettingsCard Header="Step size" Description="Share of the normal distance per notch." IsEnabled="{x:Bind VM.PrecisionEnabled, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{x:Bind local:Fmt.Percent(VM.PrecisionPercent), Mode=OneWay}" Style="{StaticResource ValueTextStyle}" />
+                            <Slider Width="220" Minimum="5" Maximum="100" StepFrequency="5" Value="{x:Bind VM.PrecisionPercent, Mode=TwoWay}" />
+                        </StackPanel>
+                    </tk:SettingsCard>
+                </tk:SettingsExpander.Items>
+            </tk:SettingsExpander>
+
+            <tk:SettingsExpander Header="Fast scrolling" Description="{x:Bind FastText(VM.FastKeys), Mode=OneWay}">
+                <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xEC4A;" /></tk:SettingsExpander.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.FastEnabled, Mode=TwoWay}" />
+                <tk:SettingsExpander.Items>
+                    <tk:SettingsCard Header="Keys" IsEnabled="{x:Bind VM.FastEnabled, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <ToggleButton Content="Ctrl" Tag="fast|Ctrl" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.FastKeys, 'Ctrl'), Mode=OneWay}" />
+                            <ToggleButton Content="Alt" Tag="fast|Alt" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.FastKeys, 'Alt'), Mode=OneWay}" />
+                            <ToggleButton Content="Shift" Tag="fast|Shift" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.FastKeys, 'Shift'), Mode=OneWay}" />
+                            <ToggleButton Content="Win" Tag="fast|Win" Style="{StaticResource KeyToggleStyle}" Click="KeyToggle_Click" IsChecked="{x:Bind local:Fmt.HasKey(VM.FastKeys, 'Win'), Mode=OneWay}" />
+                            <TextBlock Text="+ scroll" Style="{StaticResource KeyPlusStyle}" />
+                        </StackPanel>
+                    </tk:SettingsCard>
+                    <tk:SettingsCard Header="Distance" Description="How many notches each notch is worth." IsEnabled="{x:Bind VM.FastEnabled, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{x:Bind local:Fmt.Times(VM.FastFactor), Mode=OneWay}" Style="{StaticResource ValueTextStyle}" />
+                            <Slider Width="220" Minimum="2" Maximum="10" StepFrequency="0.5" Value="{x:Bind VM.FastFactor, Mode=TwoWay}" />
+                        </StackPanel>
+                    </tk:SettingsCard>
+                </tk:SettingsExpander.Items>
+            </tk:SettingsExpander>
+
+            <InfoBar IsOpen="{x:Bind HasKeysWarning(VM.PreciseKeys, VM.FastKeys, VM.SidewaysKeys), Mode=OneWay}"
+                     IsClosable="False" Severity="Warning" Title="Check these keys"
+                     Message="{x:Bind KeysWarning(VM.PreciseKeys, VM.FastKeys, VM.SidewaysKeys), Mode=OneWay}" />
+
+            <TextBlock Text="Shortcuts" Style="{StaticResource SectionHeaderStyle}" />
+            <TextBlock Text="These work from any app. Click a box and press the keys: one or more of Ctrl, Alt, Shift and Win, plus a letter, digit or F-key. Backspace clears it."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="1,-4,0,8" TextWrapping="Wrap" />
+
+            <tk:SettingsCard Header="Pause smoothing" Description="Switch Makhon off and on everywhere.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE769;" /></tk:SettingsCard.HeaderIcon>
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox Width="180" IsReadOnly="True" PlaceholderText="Not set" Tag="pause"
+                                 Text="{x:Bind VM.PauseHotkey, Mode=OneWay}" PreviewKeyDown="HotkeyBox_PreviewKeyDown" />
+                        <Button Content="Clear" Tag="pause" Click="ClearHotkey_Click" />
+                    </StackPanel>
+                    <TextBlock Text="Another app already uses this shortcut." Style="{StaticResource TakenTextStyle}"
+                               Visibility="{x:Bind local:Fmt.Show(VM.PauseHotkeyTaken), Mode=OneWay}" />
+                </StackPanel>
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Turn Makhon off for the app in front" Description="Press again to turn it back on there. The app shows up on the Apps page.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE71D;" /></tk:SettingsCard.HeaderIcon>
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox Width="180" IsReadOnly="True" PlaceholderText="Not set" Tag="app"
+                                 Text="{x:Bind VM.ToggleAppHotkey, Mode=OneWay}" PreviewKeyDown="HotkeyBox_PreviewKeyDown" />
+                        <Button Content="Clear" Tag="app" Click="ClearHotkey_Click" />
+                    </StackPanel>
+                    <TextBlock Text="Another app already uses this shortcut." Style="{StaticResource TakenTextStyle}"
+                               Visibility="{x:Bind local:Fmt.Show(VM.ToggleAppHotkeyTaken), Mode=OneWay}" />
+                </StackPanel>
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Switch feel" Description="Snappy, Balanced, Glide, then your custom feel if you have one. A small note shows which is on.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE790;" /></tk:SettingsCard.HeaderIcon>
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox Width="180" IsReadOnly="True" PlaceholderText="Not set" Tag="feel"
+                                 Text="{x:Bind VM.NextFeelHotkey, Mode=OneWay}" PreviewKeyDown="HotkeyBox_PreviewKeyDown" />
+                        <Button Content="Clear" Tag="feel" Click="ClearHotkey_Click" />
+                    </StackPanel>
+                    <TextBlock Text="Another app already uses this shortcut." Style="{StaticResource TakenTextStyle}"
+                               Visibility="{x:Bind local:Fmt.Show(VM.NextFeelHotkeyTaken), Mode=OneWay}" />
+                </StackPanel>
+            </tk:SettingsCard>
+
+            <TextBlock Text="Stepping aside" Style="{StaticResource SectionHeaderStyle}" />
+            <tk:SettingsCard Header="A click stops the glide" Description="Like in a browser: click anywhere and scrolling stops where it is.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7C9;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.StopOnClick, Mode=TwoWay}" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="When the pointer moves to another window" Description="What happens to a glide that's still going.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7C4;" /></tk:SettingsCard.HeaderIcon>
+                <ComboBox MinWidth="220" SelectedIndex="{x:Bind VM.LeaveIndex, Mode=TwoWay}">
+                    <x:String>Stop the glide</x:String>
+                    <x:String>Keep gliding there</x:String>
+                </ComboBox>
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Turn off in fullscreen games and presentations" Description="Games read the wheel themselves. Browsers and video players in fullscreen keep smoothing.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7FC;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.AutoOffFullscreen, Mode=TwoWay}" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Smooth high-resolution and free-spinning wheels" Description="Mice like the MX Master send fine steps. Touchpads are always left alone.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE962;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.SmoothHighResWheels, Mode=TwoWay}" />
+            </tk:SettingsCard>
+
+            <TextBlock Text="Startup" Style="{StaticResource SectionHeaderStyle}" />
+            <tk:SettingsCard Header="Start with Windows" Description="Makhon runs quietly in the background from sign-in.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7E8;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.LaunchAtLogin, Mode=TwoWay}" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Show the tray icon" Description="Hidden? Open Makhon from the Start menu to get here again.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE75B;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch IsOn="{x:Bind VM.ShowTrayIcon, Mode=TwoWay}" />
+            </tk:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

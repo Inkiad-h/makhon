@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Makhon.Settings.Pages.DevicesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Makhon.Settings"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer>
+        <StackPanel Padding="36,12,36,36" MaxWidth="1000" Spacing="{StaticResource SettingsCardSpacing}">
+            <TextBlock Text="Devices" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Every mouse Windows knows about. Turn smoothing off for one, or give it its own distance. Precision touchpads aren't listed: Makhon always leaves them alone."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+            <ItemsRepeater ItemsSource="{x:Bind VM.Devices}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="4" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="local:DeviceItem">
+                        <tk:SettingsExpander Header="{x:Bind Name}" Description="{x:Bind Detail}">
+                            <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE962;" /></tk:SettingsExpander.HeaderIcon>
+                            <ToggleSwitch IsOn="{x:Bind Enabled, Mode=TwoWay}" OnContent="Smoothed" OffContent="Left alone" />
+                            <tk:SettingsExpander.Items>
+                                <tk:SettingsCard Header="Distance for this mouse" Description="Multiplies the main distance per notch." IsEnabled="{x:Bind Enabled, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{x:Bind local:Fmt.Percent(Distance), Mode=OneWay}" Style="{StaticResource ValueTextStyle}" />
+                                        <Slider Width="220" Minimum="25" Maximum="400" StepFrequency="5" Value="{x:Bind Distance, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </tk:SettingsCard>
+                                <tk:SettingsCard Header="Device id" Description="{x:Bind Id}" />
+                            </tk:SettingsExpander.Items>
+                        </tk:SettingsExpander>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+
+            <TextBlock Text="No mice found yet. Makhon lists them while it's running."
+                       Visibility="{x:Bind NoDevices(VM.Devices.Count), Mode=OneWay}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,8,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

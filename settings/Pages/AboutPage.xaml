@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Makhon.Settings.Pages.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Makhon.Settings"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer>
+        <StackPanel Padding="36,12,36,36" MaxWidth="1000" Spacing="{StaticResource SettingsCardSpacing}">
+            <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,8,0,16">
+                <Image Source="ms-appx:///Assets/makhon.png" Width="72" Height="72" />
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Makhon" Style="{StaticResource TitleLargeTextBlockStyle}" />
+                    <TextBlock Text="মাখন · butter. Scrolling, smooth as butter." Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                        This app is developed by <Hyperlink NavigateUri="https://inkiadh.studio/">Inkiad Haider</Hyperlink>
+                        from <Hyperlink NavigateUri="https://indiscreet.studio/">Indiscreet.studio</Hyperlink>.
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                        <Hyperlink NavigateUri="https://github.com/Inkiad-h/makhon">Source code</Hyperlink>
+                        <Run Text="  ·  " />
+                        <Hyperlink NavigateUri="https://github.com/Inkiad-h/makhon/issues/new/choose">Report a problem</Hyperlink>
+                        <Run Text="  ·  " />
+                        <Hyperlink NavigateUri="https://github.com/Inkiad-h/makhon/releases">Releases</Hyperlink>
+                        <Run Text="  ·  " />
+                        <Hyperlink NavigateUri="https://github.com/Inkiad-h/makhon/blob/main/LICENSE">MIT License</Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Support banner -->
+            <Grid CornerRadius="{ThemeResource OverlayCornerRadius}" BorderThickness="1" Margin="0,0,0,8"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <Rectangle Fill="{StaticResource ButterBrush}" Opacity="{ThemeResource BannerTintOpacity}" />
+                <Grid Padding="24,22" ColumnSpacing="20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="52" Height="52" CornerRadius="26" VerticalAlignment="Center" Background="{StaticResource ButterBrush}">
+                        <FontIcon Glyph="&#xEB51;" FontSize="22" Foreground="#68420F" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Text="Makhon is free and open source" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="If it makes your scrolling a little smoother, a small donation helps keep it maintained and free for everyone." />
+                    </StackPanel>
+                    <Button Grid.Column="2" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center" Padding="18,8"
+                            Click="Donate_Click" IsEnabled="{x:Bind CanDonate}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xEB51;" FontSize="14" />
+                            <TextBlock Text="Donate" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+
+            <tk:SettingsCard Header="Since Makhon started" Description="{x:Bind VM.StatsText, Mode=OneWay}"
+                             Visibility="{x:Bind local:Fmt.ShowText(VM.StatsText), Mode=OneWay}">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE9D2;" /></tk:SettingsCard.HeaderIcon>
+            </tk:SettingsCard>
+
+            <TextBlock Text="How it works" Style="{StaticResource SectionHeaderStyle}" />
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="{ThemeResource OverlayCornerRadius}" Padding="16">
+                <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" LineHeight="22">
+                    Makhon catches each wheel notch the moment it happens, moves a target, and lets a spring glide the page toward it,
+                    sending small steps once per display refresh. Spinning keeps the target moving, so the speed stays steady instead
+                    of pulsing. Reversing stops the old glide at once. Elevated windows, fullscreen games and touchpads are left alone,
+                    and when you're not scrolling the engine sleeps and uses no CPU.
+                </TextBlock>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

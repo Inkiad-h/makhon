@@ -1,0 +1,54 @@
+name: Bug report
+description: Something scrolls wrong, or Makhon misbehaves
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! The more exact the steps, the faster it gets fixed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app were you scrolling in?
+      placeholder: e.g. Chrome 131, VS Code, File Explorer
+  - type: input
+    id: mouse
+    attributes:
+      label: Mouse or touchpad
+      placeholder: e.g. Logitech MX Master 3S over Bluetooth
+  - type: input
+    id: version
+    attributes:
+      label: Makhon version
+      description: Shown on the About page.
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run `winver`.
+      placeholder: e.g. Windows 11 24H2 (26100.2605)
+    validations:
+      required: true
+  - type: input
+    id: refresh
+    attributes:
+      label: Monitor refresh rate
+      placeholder: e.g. 144 Hz
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: |
+        Start Makhon with the environment variable `MAKHON_LOG=1` and reproduce the problem,
+        then paste the end of `%LOCALAPPDATA%\Makhon\makhon.log`. If the settings window
+        crashed, paste `%LOCALAPPDATA%\Makhon\settings-crash.log` instead.
+      render: text
