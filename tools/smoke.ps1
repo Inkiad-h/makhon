@@ -23,9 +23,12 @@ using System; using System.Runtime.InteropServices;
 public static class Native {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern IntPtr FindWindowW(string cls, string title);
+    public struct Rect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr hdc, uint flags);
 }
 '@
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Drawing
 
 function Step($text) { Write-Host "`n== $text" }
 function Wait-Until($what, $seconds, [scriptblock]$test) {
@@ -48,11 +51,18 @@ function Get-Machine($path) {
     $b = [IO.File]::ReadAllBytes($path)
     [BitConverter]::ToUInt16($b, [BitConverter]::ToInt32($b, 0x3C) + 4)
 }
-function Save-Screen($name) {
+# Asks the window to draw itself, so it doesn't matter what covers it: a new Windows image can
+# have its first-time setup on top of everything.
+function Save-Window($window, $name) {
     try {
-        $r = [Windows.Forms.SystemInformation]::VirtualScreen
-        $bmp = [Drawing.Bitmap]::new($r.Width, $r.Height)
-        [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($r.Location, [Drawing.Point]::Empty, $r.Size)
+        $r = [Native+Rect]::new()
+        if (-not [Native]::GetWindowRect($window, [ref]$r)) { throw 'no window rectangle' }
+        $bmp = [Drawing.Bitmap]::new($r.Right - $r.Left, $r.Bottom - $r.Top)
+        $g = [Drawing.Graphics]::FromImage($bmp)
+        $hdc = $g.GetHdc()
+        $ok = [Native]::PrintWindow($window, $hdc, 2) # 2 = PW_RENDERFULLCONTENT
+        $g.ReleaseHdc($hdc)
+        if (-not $ok) { throw 'PrintWindow failed' }
         $bmp.Save((Join-Path $shots "$Arch-$name.png"))
     } catch { Write-Host "No screenshot of ${name}: $_" }
 }
@@ -84,7 +94,7 @@ foreach ($page in 'scrolling', 'behaviour', 'devices', 'apps', 'settings', 'abou
     $p.Refresh()
     if ($p.HasExited) { throw "The settings window closed with exit code $($p.ExitCode)" }
     if (-not $p.Responding) { throw 'The settings window is not responding' }
-    Save-Screen $page
+    Save-Window $p.MainWindowHandle $page
     $p.CloseMainWindow() | Out-Null
     if (-not $p.WaitForExit(15000)) { throw 'The settings window did not close' }
 }
