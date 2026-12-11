@@ -57,6 +57,14 @@
                                         <x:String>Whole notches</x:String>
                                     </ComboBox>
                                 </tk:SettingsCard>
+                                <tk:SettingsCard Header="Shift + scroll" Description="Try another way if this app doesn't scroll sideways." IsEnabled="{x:Bind Enabled, Mode=OneWay}">
+                                    <ComboBox MinWidth="200" SelectedIndex="{x:Bind SidewaysIndex, Mode=TwoWay}">
+                                        <x:String>Automatic</x:String>
+                                        <x:String>Horizontal wheel</x:String>
+                                        <x:String>Shift + wheel</x:String>
+                                        <x:String>Scroll bar</x:String>
+                                    </ComboBox>
+                                </tk:SettingsCard>
                                 <tk:SettingsCard>
                                     <Button Content="Remove this app" Click="Remove_Click" Tag="{x:Bind}" />
                                 </tk:SettingsCard>

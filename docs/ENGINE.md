@@ -72,6 +72,11 @@ class, so it wakes on time under load.
   are carried over, so nothing is lost to rounding. Over a glide the steps add up to
   exactly the notch distance.
 
+- **Sideways glides** go out one of three ways, because apps disagree: horizontal wheel
+  events, normal wheel events while Shift is held, or `WM_HSCROLL` posted to the window with
+  the scroll bar. `sidewaysOutput` picks; `auto` goes by app and window class. If Shift is
+  released mid-glide, the rest goes out as horizontal wheel so it can't turn vertical.
+
 ### The glide: a critically damped spring
 
 Each notch moves a **goal**. The scroll position chases the goal with a critically

@@ -9,7 +9,7 @@ use windows_sys::Win32::Graphics::Dwm::{
 };
 use windows_sys::Win32::Graphics::Gdi::{
     DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW,
-    HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFOEXW, MonitorFromPoint,
+    HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFOEXW, MonitorFromPoint, ScreenToClient,
 };
 use windows_sys::Win32::Security::{
     GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL,
@@ -21,9 +21,10 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GW_HWNDNEXT, GWL_EXSTYLE, GetLayeredWindowAttributes, GetTopWindow, GetWindow,
+    CWP_SKIPINVISIBLE, CWP_SKIPTRANSPARENT, ChildWindowFromPointEx, GW_HWNDNEXT, GWL_EXSTYLE,
+    GWL_STYLE, GetClassNameW, GetLayeredWindowAttributes, GetTopWindow, GetWindow,
     GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-    LWA_ALPHA, WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    LWA_ALPHA, WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_HSCROLL,
 };
 use windows_sys::core::BOOL;
 
@@ -76,6 +77,37 @@ pub fn root_window_at(pt: POINT) -> (HWND, u32) {
         }
         (std::ptr::null_mut(), 0)
     }
+}
+
+/// Window class name ("" if it can't be read). Never messages the app.
+pub(crate) fn class_name(h: HWND) -> String {
+    let mut buf = [0u16; 128];
+    let n = unsafe { GetClassNameW(h, buf.as_mut_ptr(), buf.len() as i32) };
+    String::from_utf16_lossy(&buf[..n.max(0) as usize])
+}
+
+/// The innermost window under `pt` inside `root` that has a standard horizontal scroll bar.
+/// Like `root_window_at`, uses only calls that never message the app.
+pub(crate) fn hscroll_window_at(root: HWND, pt: POINT) -> Option<HWND> {
+    let mut found = None;
+    let mut h = root;
+    unsafe {
+        for _ in 0..64 {
+            if GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_HSCROLL != 0 {
+                found = Some(h);
+            }
+            let mut p = pt;
+            if ScreenToClient(h, &mut p) == 0 {
+                break;
+            }
+            let child = ChildWindowFromPointEx(h, p, CWP_SKIPINVISIBLE | CWP_SKIPTRANSPARENT);
+            if child.is_null() || child == h {
+                break;
+            }
+            h = child;
+        }
+    }
+    found
 }
 
 unsafe fn hit(h: HWND, pt: POINT) -> bool {

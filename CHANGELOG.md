@@ -6,6 +6,25 @@ All notable changes to Makhon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-11
+
+### Changed
+
+- Momentum is now off in every feel, including Glide. Turn it on with the Momentum switch
+  on the Scrolling page if you want it.
+
+### Fixed
+
+- Shift + scroll now scrolls sideways in apps that ignored it or scrolled vertically while
+  Makhon was running. Each app can pick another way under Apps -> Shift + scroll.
+
+### Added
+
+- Native ARM64 build (beta) for Windows on ARM, with its own installer and zip. It is tested
+  on ARM64 virtual machines but not yet on a real ARM PC, so reports are very welcome.
+- About page: the Donate button now opens Buy Me a Coffee, and a new banner links to the
+  GitHub repository so you can star it.
+
 ## [0.1.0] - 2026-12-05
 
 The first public release.
@@ -47,5 +66,6 @@ The first public release.
 
 - Per-user installer (`Makhon-0.1.0-Setup.exe`) that needs no admin rights, and a portable zip.
 
-[Unreleased]: https://github.com/Inkiad-h/makhon/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Inkiad-h/makhon/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Inkiad-h/makhon/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Inkiad-h/makhon/releases/tag/v0.1.0

@@ -1,11 +1,22 @@
 ; Makhon installer (Inno Setup 6). Built by build.ps1, which passes the version and folders:
-;   ISCC /DAppVersion=0.1.0 /DSourceDir=..\dist\Makhon /DOutputDir=..\dist installer\makhon.iss
+;   ISCC /DAppVersion=0.1.1 /DArch=x64 /DSourceDir=..\dist\Makhon /DOutputDir=..\dist installer\makhon.iss
 ;
 ; Per-user install into %LOCALAPPDATA%\Programs\Makhon: no admin rights, no UAC prompt.
 ; makhon.exe adds its own "start with Windows" entry when it runs; uninstalling removes it.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
+#endif
+; x64 or arm64. The x64 setup also runs on ARM64 Windows 11 (emulated).
+#ifndef Arch
+  #define Arch "x64"
+#endif
+#if Arch == "arm64"
+  #define Architectures "arm64"
+  #define Suffix "-arm64"
+#else
+  #define Architectures "x64compatible"
+  #define Suffix ""
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\Makhon"
@@ -30,11 +41,11 @@ VersionInfoDescription=Makhon setup
 DefaultDirName={autopf}\Makhon
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Architectures}
+ArchitecturesInstallIn64BitMode={#Architectures}
 MinVersion=10.0.19041
 OutputDir={#OutputDir}
-OutputBaseFilename=Makhon-{#AppVersion}-Setup
+OutputBaseFilename=Makhon-{#AppVersion}{#Suffix}-Setup
 SetupIconFile=..\assets\makhon.ico
 WizardSmallImageFile=..\assets\makhon.png
 UninstallDisplayIcon={app}\makhon.exe

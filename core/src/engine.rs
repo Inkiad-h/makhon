@@ -12,14 +12,16 @@ use windows_sys::Win32::System::Threading::{
     WaitForMultipleObjects,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, MOUSEEVENTF_HWHEEL,
-    MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
+    MOUSEEVENTF_HWHEEL, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VK_SHIFT,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, PostMessageW, SB_LINELEFT, SB_LINERIGHT, WM_HSCROLL,
+};
 
 use crate::physics::Axis;
 use crate::settings::LeavePolicy;
-use crate::shared::{self, Event, MAKHON_TAG, STATS, bump};
+use crate::shared::{self, Event, MAKHON_TAG, Route, STATS, bump};
 use crate::win;
 
 fn wheel_input(amount: i32, horizontal: bool) -> INPUT {
@@ -61,6 +63,39 @@ fn send(v: i32, h: i32) {
                 std::mem::size_of::<INPUT>() as i32,
             )
         };
+    }
+}
+
+/// Wheel units per scroll-bar step: three per notch, Windows' default.
+const UNITS_PER_STEP: i32 = 40;
+
+fn shift_down() -> bool {
+    unsafe { GetAsyncKeyState(VK_SHIFT as i32) as u16 & 0x8000 != 0 }
+}
+
+/// Split this frame's (vertical, horizontal) movement into wheel amounts to inject and
+/// scroll-bar steps to post (positive = right). `bar` carries units short of a whole step.
+fn deliver(v: i32, h: i32, route: Route, shift: bool, bar: &mut i32) -> (i32, i32, i32) {
+    match route {
+        // Wheel forward (positive) with Shift scrolls left. If Shift was let go mid-glide
+        // the rest goes out as horizontal wheel, or it would turn into vertical scrolling.
+        Route::ShiftWheel if shift => (v - h, 0, 0),
+        Route::ShiftWheel | Route::Horizontal => (v, h, 0),
+        Route::ScrollBar(_) => {
+            *bar += h;
+            let steps = *bar / UNITS_PER_STEP;
+            *bar -= steps * UNITS_PER_STEP;
+            (v, 0, steps)
+        }
+    }
+}
+
+/// Click the arrow of a window's horizontal scroll bar `steps` times. Posted, so a busy app
+/// can't hold up the engine.
+fn scroll_bar(window: isize, steps: i32) {
+    let dir = if steps > 0 { SB_LINERIGHT } else { SB_LINELEFT };
+    for _ in 0..steps.abs() {
+        unsafe { PostMessageW(window as _, WM_HSCROLL, dir as usize, 0) };
     }
 }
 
@@ -126,6 +161,8 @@ pub fn run() {
     let mut next_frame = 0.0f64;
     let mut window: isize = 0;
     let mut leave = LeavePolicy::Stop;
+    let mut route = Route::Horizontal;
+    let mut bar = 0i32;
     let mut worst_late = 0.0f64;
     let mut worst_since = win::now();
 
@@ -161,6 +198,7 @@ pub fn run() {
             match ev {
                 Event::Wheel {
                     horizontal,
+                    route: r,
                     notches,
                     t,
                     motion,
@@ -180,6 +218,15 @@ pub fn run() {
                     window = w;
                     leave = l;
                     if horizontal {
+                        if r != route {
+                            h.stop();
+                            bar = 0;
+                            route = r;
+                        }
+                        // The rest of a vertical glide would go sideways too, as Shift is held.
+                        if r != Route::Horizontal {
+                            v.stop();
+                        }
                         h.notch(notches, t, motion)
                     } else {
                         v.notch(notches, t, motion)
@@ -225,7 +272,11 @@ pub fn run() {
 
         let (dv, dh) = (v.step(now), h.step(now));
         crate::log::mark("send>", dv as f64);
-        send(dv, dh);
+        let (wheel, hwheel, steps) = deliver(dv, dh, route, shift_down(), &mut bar);
+        send(wheel, hwheel);
+        if let Route::ScrollBar(w) = route {
+            scroll_bar(w, steps);
+        }
         crate::log::mark("send<", late * 1e3);
         bump(&STATS.frames);
 
@@ -242,6 +293,42 @@ pub fn run() {
         }
         if !mmcss.is_null() {
             AvRevertMmThreadCharacteristics(mmcss);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sideways_glides_go_out_the_way_the_app_understands() {
+        let mut bar = 0;
+        // Horizontal wheel: right is positive, Shift doesn't matter.
+        assert_eq!(
+            deliver(0, 30, Route::Horizontal, true, &mut bar),
+            (0, 30, 0)
+        );
+        // Shift + wheel: right is wheel backward (negative).
+        assert_eq!(
+            deliver(0, 30, Route::ShiftWheel, true, &mut bar),
+            (-30, 0, 0)
+        );
+        // Shift released mid-glide: the tail must not become vertical scrolling.
+        assert_eq!(
+            deliver(0, 30, Route::ShiftWheel, false, &mut bar),
+            (0, 30, 0)
+        );
+    }
+
+    #[test]
+    fn scroll_bar_steps_add_up() {
+        let mut bar = 0;
+        for (sign, want) in [(1, 3), (-1, -3)] {
+            let total: i32 = (0..12)
+                .map(|_| deliver(0, sign * 10, Route::ScrollBar(1), true, &mut bar).2)
+                .sum();
+            assert_eq!(total, want);
         }
     }
 }

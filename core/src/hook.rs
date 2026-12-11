@@ -19,7 +19,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_XBUTTONDOWN,
 };
 
-use crate::settings::{AppPolicy, KeyMode, Output, mods};
+use crate::settings::{AppPolicy, KeyMode, Output, SidewaysOutput, file_name, mods, sideways_auto};
 
 /// Which `keys` combination is held.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,7 +29,7 @@ enum Binding {
     Fast,
     Sideways,
 }
-use crate::shared::{self, Event, MAKHON_TAG, STATS, TEST_TAG, bump};
+use crate::shared::{self, Event, MAKHON_TAG, Route, STATS, TEST_TAG, bump};
 use crate::win;
 
 /// Posted to the hook thread to reinstall the hook (watchdog, resume from sleep).
@@ -96,6 +96,32 @@ fn remember_recent(path: &str) {
         r.retain(|p| p != path);
         r.push_front(path.to_string());
         r.truncate(24);
+    }
+}
+
+/// How to deliver a sideways notch from the sideways keys to the window under the cursor.
+fn sideways_route(
+    wanted: SidewaysOutput,
+    keys: u8,
+    path: &str,
+    root: windows_sys::Win32::Foundation::HWND,
+    pt: windows_sys::Win32::Foundation::POINT,
+) -> Route {
+    let bar = match wanted {
+        SidewaysOutput::Auto | SidewaysOutput::Scrollbar => win::hscroll_window_at(root, pt),
+        _ => None,
+    };
+    let how = match wanted {
+        SidewaysOutput::Auto => {
+            sideways_auto(&file_name(path), &win::class_name(root), bar.is_some())
+        }
+        how => how,
+    };
+    match (how, bar) {
+        (SidewaysOutput::Scrollbar, Some(h)) => Route::ScrollBar(h as isize),
+        // Only when the keys really are Shift: the app has to see it held.
+        (SidewaysOutput::Shift, _) if keys == mods::SHIFT => Route::ShiftWheel,
+        _ => Route::Horizontal,
     }
 }
 
@@ -273,8 +299,14 @@ fn on_wheel(msg: u32, info: &MSLLHOOKSTRUCT) -> bool {
             Output::Auto => e.policy.line_app.then_some(line_units),
         };
         let motion = p.motion(mode, device_factor, quantize);
+        let route = if binding == Binding::Sideways && msg != WM_MOUSEHWHEEL {
+            sideways_route(p.sideways_output, held, &e.path, root, info.pt)
+        } else {
+            Route::Horizontal
+        };
         let ev = Event::Wheel {
             horizontal,
+            route,
             notches,
             t: now,
             motion,

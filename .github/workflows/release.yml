@@ -1,7 +1,7 @@
 name: Release
 
-# Publishing a GitHub release builds Makhon from that tag and attaches the installer, the zip
-# and their SHA-256 checksums. Files already on the release are replaced.
+# Publishing a GitHub release builds Makhon from that tag (x64 and ARM64) and attaches the
+# installers, the zips and their SHA-256 checksums. Files already on the release are replaced.
 on:
   release:
     types: [published]
@@ -12,42 +12,42 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+  upload:
+    needs: build
     runs-on: windows-latest
+    permissions:
+      contents: write
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          ref: ${{ env.TAG }}
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Install Inno Setup
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-
-      - name: Build and test
-        shell: pwsh
-        run: ./build.ps1
+          pattern: makhon-*
+          path: dist
+          merge-multiple: true
 
       - name: Check the version matches the tag
         shell: pwsh
         run: |
           $version = $env:TAG.TrimStart('v')
-          if (-not (Test-Path "dist/Makhon-$version-Setup.exe")) { throw "dist/Makhon-$version-Setup.exe is missing: does Cargo.toml say $version?" }
+          foreach ($name in "Makhon-$version-Setup.exe", "Makhon-$version-x64.zip", "Makhon-$version-arm64-Setup.exe", "Makhon-$version-arm64.zip") {
+            if (-not (Test-Path "dist/$name")) { throw "dist/$name is missing: does Cargo.toml say $version?" }
+          }
 
       - name: Upload to the release
         shell: pwsh
         run: |
           Set-Location dist
-          $files = Get-ChildItem Makhon-*-Setup.exe, Makhon-*-x64.zip
+          $files = Get-ChildItem Makhon-*.exe, Makhon-*.zip
           $files | ForEach-Object { "{0} *{1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content SHA256SUMS.txt -Encoding ascii
           gh release upload $env:TAG $files.Name SHA256SUMS.txt --clobber

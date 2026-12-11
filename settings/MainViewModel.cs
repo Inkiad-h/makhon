@@ -72,7 +72,7 @@ public sealed partial class MainViewModel : ObservableObject
     [
         new(120, 1, true, 2.0, 0.5, false, 0.5),
         new(220, 0, true, 3.0, 0.5, false, 0.5),
-        new(380, 0, true, 4.0, 0.6, true, 0.4),
+        new(380, 0, true, 4.0, 0.6, false, 0.4),
     ];
 
     // ---- global -----------------------------------------------------------------------------
@@ -132,6 +132,7 @@ public sealed partial class MainViewModel : ObservableObject
     public List<StateApp> RecentApps { get; private set; } = new();
 
     internal static readonly string[] OutputKeys = ["auto", "precise", "lines", "notches"];
+    internal static readonly string[] SidewaysOutputKeys = ["auto", "horizontal", "shift", "scrollbar"];
     private static readonly string[] CurveKeys = ["spring", "exponential"];
     private static readonly string[] LeaveKeys = ["stop", "continue"];
 
@@ -409,6 +410,7 @@ public sealed partial class AppItem : ObservableObject
 
     [ObservableProperty] public partial bool Enabled { get; set; }
     [ObservableProperty] public partial int OutputIndex { get; set; }
+    [ObservableProperty] public partial int SidewaysIndex { get; set; }
     [ObservableProperty] public partial bool OwnDistance { get; set; }
     [ObservableProperty] public partial double Distance { get; set; }
     [ObservableProperty] public partial bool OwnGlide { get; set; }
@@ -429,6 +431,7 @@ public sealed partial class AppItem : ObservableObject
             Name = string.IsNullOrWhiteSpace(m.Name) ? DisplayName(m.Exe) : m.Name,
             Enabled = m.Enabled,
             OutputIndex = Math.Max(0, Array.IndexOf(MainViewModel.OutputKeys, o["output"]?.GetValue<string>() ?? "auto")),
+            SidewaysIndex = Math.Max(0, Array.IndexOf(MainViewModel.SidewaysOutputKeys, o["sidewaysOutput"]?.GetValue<string>() ?? "auto")),
             OwnDistance = o["distance"] is not null,
             Distance = o["distance"]?.GetValue<double>() ?? vm.Distance,
             OwnGlide = o["glideMs"] is not null,
@@ -436,6 +439,7 @@ public sealed partial class AppItem : ObservableObject
         };
         item._otherOverrides = (JsonObject)o.DeepClone();
         item._otherOverrides.Remove("output");
+        item._otherOverrides.Remove("sidewaysOutput");
         item._otherOverrides.Remove("distance");
         item._otherOverrides.Remove("glideMs");
         item._vm = vm;
@@ -446,6 +450,7 @@ public sealed partial class AppItem : ObservableObject
     {
         var o = (JsonObject)_otherOverrides.DeepClone();
         if (OutputIndex > 0) o["output"] = MainViewModel.OutputKeys[OutputIndex];
+        if (SidewaysIndex > 0) o["sidewaysOutput"] = MainViewModel.SidewaysOutputKeys[SidewaysIndex];
         if (OwnDistance) o["distance"] = Math.Round(Distance);
         if (OwnGlide) o["glideMs"] = Math.Round(GlideMs);
         return new AppRuleModel { Exe = Exe, Name = Name, Enabled = Enabled, Overrides = o };
