@@ -6,12 +6,7 @@ All notable changes to Makhon are listed here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- Native ARM64 build (beta) for Windows on ARM, with its own installer and zip. It is tested
-  on ARM64 virtual machines but not yet on a real ARM PC, so reports are very welcome.
-
-## [0.1.1] - 2026-12-09
+## [0.1.1] - 2026-12-11
 
 ### Changed
 
@@ -25,6 +20,8 @@ All notable changes to Makhon are listed here. The format follows
 
 ### Added
 
+- Native ARM64 build (beta) for Windows on ARM, with its own installer and zip. It is tested
+  on ARM64 virtual machines but not yet on a real ARM PC, so reports are very welcome.
 - About page: the Donate button now opens Buy Me a Coffee, and a new banner links to the
   GitHub repository so you can star it.
 
