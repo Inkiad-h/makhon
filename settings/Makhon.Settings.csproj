@@ -7,9 +7,11 @@
     <AssemblyName>Makhon.Settings</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\assets\makhon.ico</ApplicationIcon>
-    <Platforms>x64</Platforms>
-    <Platform>x64</Platform>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- x64 unless the build passes -p:Platform=ARM64. -->
+    <Platforms>x64;ARM64</Platforms>
+    <Platform Condition="'$(Platform)' != 'ARM64'">x64</Platform>
+    <RuntimeIdentifier Condition="'$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(Platform)' != 'ARM64'">win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>

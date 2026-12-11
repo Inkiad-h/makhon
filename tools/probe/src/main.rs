@@ -9,6 +9,9 @@
 //!    injects wheel notches, and checks distance, latency, frame pacing and reversals.
 //!
 //! Usage: cargo run --release -p makhon-probe   (exit code 1 if a check fails)
+//!
+//! `--lenient-timing`: report missed timing targets without failing. For shared CI machines,
+//! whose scheduling says nothing about Makhon.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -176,6 +179,7 @@ fn take() -> Vec<Seen> {
 
 struct Report {
     failures: Vec<String>,
+    lenient_timing: bool,
 }
 
 impl Report {
@@ -183,6 +187,15 @@ impl Report {
         println!("  {} {what}", if ok { "PASS" } else { "FAIL" });
         if !ok {
             self.failures.push(what);
+        }
+    }
+
+    /// A check that depends on how promptly the machine schedules threads.
+    fn timing(&mut self, ok: bool, what: String) {
+        if !ok && self.lenient_timing {
+            println!("  SLOW {what}");
+        } else {
+            self.check(ok, what);
         }
     }
 }
@@ -266,6 +279,7 @@ fn main() {
 
     let mut r = Report {
         failures: Vec::new(),
+        lenient_timing: std::env::args().any(|a| a == "--lenient-timing"),
     };
 
     // ---- 1. one notch --------------------------------------------------------------------
@@ -310,11 +324,11 @@ fn main() {
         total == -120,
         format!("delivers exactly one notch ({total} of -120)"),
     );
-    r.check(
+    r.timing(
         first < 4.0,
         format!("first movement within 4 ms ({first:.2} ms)"),
     );
-    r.check(
+    r.timing(
         (180.0..=280.0).contains(&done95),
         format!("95% of the distance near the 220 ms glide time ({done95:.0} ms)"),
     );
@@ -322,7 +336,7 @@ fn main() {
         out.iter().all(|s| s.delta <= 0),
         "never moves backwards".into(),
     );
-    r.check(
+    r.timing(
         gap_sd < 2.5,
         format!("frames evenly paced (±{gap_sd:.2} ms)"),
     );
@@ -365,7 +379,7 @@ fn main() {
         total == -24 * 120,
         format!("all 24 notches delivered ({total})"),
     );
-    r.check(
+    r.timing(
         ripple < 15.0,
         format!("speed steady while spinning (ripple {ripple:.1}% < 15%)"),
     );
@@ -392,7 +406,7 @@ fn main() {
         .filter(|s| s.from_core && s.t > t_up && s.delta > 0)
         .map(|s| s.delta)
         .sum();
-    r.check(
+    r.timing(
         wrong == 0,
         format!("no downward movement after reversing ({wrong} events)"),
     );

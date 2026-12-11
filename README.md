@@ -57,7 +57,12 @@ for your user only, into `%LOCALAPPDATA%\Programs\Makhon`, so it needs no admin 
 adds a Start menu entry and an entry in **Settings → Apps** for uninstalling. Running a newer
 setup upgrades in place and keeps your settings.
 
-Prefer no installer? Unzip `Makhon-<version>-x64.zip` to a folder that will stay put, and
+**Windows on ARM** (Snapdragon PCs): download `Makhon-<version>-arm64-Setup.exe` instead. The
+ARM64 version is in beta: it's tested on ARM64 virtual machines, but not yet on a real ARM PC.
+If something feels off, please [open an issue](https://github.com/Inkiad-h/makhon/issues). On
+Windows 11 the regular setup also works, through emulation.
+
+Prefer no installer? Unzip `Makhon-<version>-x64.zip` (or `-arm64.zip`) to a folder that will stay put, and
 run `makhon.exe` from there.
 
 **"Windows protected your PC"?** Makhon isn't code-signed yet, so SmartScreen may warn about
@@ -147,8 +152,12 @@ dist\Makhon-<version>-x64.zip
 dist\Makhon-<version>-Setup.exe   the installer (when Inno Setup is installed)
 ```
 
+Add `-Arch arm64` for the ARM64 version. It goes to `dist\arm64\Makhon`, and needs the
+"MSVC ARM64/ARM64EC build tools" component of the Build Tools.
+
 Publishing a GitHub release runs `.github/workflows/release.yml`, which builds that tag and
-attaches the installer, the zip and `SHA256SUMS.txt`.
+attaches the x64 and ARM64 installers and zips, and `SHA256SUMS.txt`. Each one is first
+installed and tried out on a matching Windows machine (`tools/smoke.ps1`).
 
 For development:
 
