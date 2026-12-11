@@ -33,10 +33,23 @@ pub mod msg {
     pub const WRITE_STATE: u32 = WM_APP + 0x104;
 }
 
+/// How a sideways glide reaches the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route {
+    /// Horizontal wheel events.
+    Horizontal,
+    /// Normal wheel events, while the user holds Shift.
+    ShiftWheel,
+    /// WM_HSCROLL messages to this window (HWND as isize).
+    ScrollBar(isize),
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Event {
     Wheel {
         horizontal: bool,
+        /// For horizontal events.
+        route: Route,
         notches: f64,
         t: f64,
         motion: Motion,

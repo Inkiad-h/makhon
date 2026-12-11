@@ -22,7 +22,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Product>Makhon</Product>
     <Company>Indiscreet.studio</Company>
     <Authors>Inkiad Haider</Authors>

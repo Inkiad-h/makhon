@@ -58,6 +58,30 @@
                 </Grid>
             </Grid>
 
+            <!-- Star on GitHub banner -->
+            <Grid CornerRadius="{ThemeResource OverlayCornerRadius}" BorderThickness="1" Margin="0,0,0,8"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <Grid Padding="24,18" ColumnSpacing="20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE734;" FontSize="28" VerticalAlignment="Center" Foreground="{StaticResource ButterBrush}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Star Makhon on GitHub" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="A star is free and helps other people find Makhon." />
+                    </StackPanel>
+                    <Button Grid.Column="2" VerticalAlignment="Center" Padding="18,8" Click="Star_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE734;" FontSize="14" />
+                            <TextBlock Text="Star on GitHub" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+
             <tk:SettingsCard Header="Since Makhon started" Description="{x:Bind VM.StatsText, Mode=OneWay}"
                              Visibility="{x:Bind local:Fmt.ShowText(VM.StatsText), Mode=OneWay}">
                 <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE9D2;" /></tk:SettingsCard.HeaderIcon>

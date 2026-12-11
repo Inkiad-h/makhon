@@ -29,6 +29,22 @@ pub enum Output {
     Notches,
 }
 
+/// How a Shift + wheel notch is delivered. No single way works everywhere: some apps only
+/// know the horizontal wheel, others only a normal wheel turned while Shift is down.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SidewaysOutput {
+    /// Whichever suits the app (see `sideways_auto`).
+    #[default]
+    Auto,
+    /// Horizontal wheel events.
+    Horizontal,
+    /// Normal wheel events; the app sees Shift held and scrolls sideways itself.
+    Shift,
+    /// Move the window's horizontal scroll bar.
+    Scrollbar,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum LeavePolicy {
@@ -62,6 +78,7 @@ pub struct Profile {
     pub reverse_horizontal: bool,
     pub horizontal_smoothing: bool,
     pub shift_for_horizontal: bool,
+    pub sideways_output: SidewaysOutput,
     pub precision_enabled: bool,
     /// Distance multiplier while the precise keys (`keys.precise`) are held.
     pub precision_factor: f64,
@@ -98,6 +115,7 @@ impl Default for Profile {
             reverse_horizontal: false,
             horizontal_smoothing: true,
             shift_for_horizontal: true,
+            sideways_output: SidewaysOutput::Auto,
             precision_enabled: true,
             precision_factor: 0.25,
             fast_enabled: true,
@@ -221,7 +239,7 @@ pub const FEELS: [Feel; 3] = [
         acceleration: true,
         accel_max: 4.0,
         accel_sensitivity: 0.6,
-        momentum: true,
+        momentum: false,
         momentum_friction: 0.4,
     },
 ];
@@ -472,6 +490,53 @@ const LINE_APPS: &[&str] = &[
     "notepad++.exe",
 ];
 
+/// Apps that scroll sideways with the horizontal wheel but not with Shift + wheel.
+const HORIZONTAL_WHEEL_APPS: &[&str] = &[
+    "explorer.exe",
+    "excel.exe",
+    "winword.exe",
+    "powerpnt.exe",
+    "outlook.exe",
+    "onenote.exe",
+    "devenv.exe",
+];
+
+/// Window classes whose toolkit handles Shift + wheel itself (or leaves it to the app).
+/// Some ignore the horizontal wheel (Java, WPF); GTK even turns it vertical while Shift is
+/// held; and web pages that check for Shift expect the vertical delta that goes with it.
+const SHIFT_WHEEL_CLASSES: &[&str] = &[
+    "Chrome_",
+    "Mozilla",
+    "gdk",
+    "SunAwt",
+    "HwndWrapper[",
+    "SDL_app",
+    "GLFW",
+    "GHOST_",
+];
+
+/// Window classes whose toolkit scrolls sideways only with the horizontal wheel.
+/// (Qt has a version in the name: "Qt6QWindowIcon", "Qt5152QWindowIcon".)
+const HORIZONTAL_WHEEL_CLASSES: &[&str] = &["Qt", "ApplicationFrame", "WinUIDesktop"];
+
+/// `SidewaysOutput::Auto` for one window: by app, then by its top-level window class, then
+/// the scroll bar if there is one under the cursor. Anything else gets what Windows itself
+/// would have sent, Shift + wheel, so nothing that works without Makhon breaks with it.
+pub fn sideways_auto(exe: &str, class: &str, has_scrollbar: bool) -> SidewaysOutput {
+    let starts = |list: &[&str]| list.iter().any(|p| class.starts_with(p));
+    if HORIZONTAL_WHEEL_APPS.contains(&exe) {
+        SidewaysOutput::Horizontal
+    } else if starts(SHIFT_WHEEL_CLASSES) {
+        SidewaysOutput::Shift
+    } else if starts(HORIZONTAL_WHEEL_CLASSES) {
+        SidewaysOutput::Horizontal
+    } else if has_scrollbar {
+        SidewaysOutput::Scrollbar
+    } else {
+        SidewaysOutput::Shift
+    }
+}
+
 /// Browsers and players where fullscreen usually means reading or video, not a game.
 const FULLSCREEN_OK: &[&str] = &[
     "chrome.exe",
@@ -666,6 +731,31 @@ pub fn save(s: &Settings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sideways_auto_suits_the_app() {
+        use SidewaysOutput::*;
+        assert_eq!(
+            sideways_auto("chrome.exe", "Chrome_WidgetWin_1", false),
+            Shift
+        );
+        assert_eq!(sideways_auto("gimp.exe", "gdkWindowToplevel", false), Shift);
+        assert_eq!(sideways_auto("excel.exe", "XLMAIN", false), Horizontal);
+        assert_eq!(
+            sideways_auto("krita.exe", "Qt5152QWindowIcon", false),
+            Horizontal
+        );
+        assert_eq!(sideways_auto("old.exe", "TMainForm", true), Scrollbar);
+        assert_eq!(sideways_auto("old.exe", "TMainForm", false), Shift);
+        // Per-app override, as the settings window writes it.
+        let s: Settings = serde_json::from_str(
+            r#"{ "apps": [{ "exe": "a.exe", "overrides": { "sidewaysOutput": "scrollbar" } }] }"#,
+        )
+        .unwrap();
+        let c = Compiled::new(s);
+        assert_eq!(c.policy_for("c:\\a.exe").profile.sideways_output, Scrollbar);
+        assert_eq!(c.policy_for("c:\\b.exe").profile.sideways_output, Auto);
+    }
 
     #[test]
     fn empty_json_gives_defaults() {

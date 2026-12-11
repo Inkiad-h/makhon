@@ -110,11 +110,23 @@ Every field here can also be overridden per app (see `apps`).
 | `reverseHorizontal` | `false` | | |
 | `horizontalSmoothing` | `true` | | Smooth tilt wheels and sideways scrolling. |
 | `shiftForHorizontal` | `true` | | The `keys.sideways` keys + wheel scroll sideways. |
+| `sidewaysOutput` | `"auto"` | `auto`, `horizontal`, `shift`, `scrollbar` | How Shift + wheel reaches the app. See below. |
 | `precisionEnabled` | `true` | | The `keys.precise` keys + wheel give short steps with no acceleration. |
 | `precisionFactor` | `0.25` | 0.05–1 | Distance multiplier for precise steps. |
 | `fastEnabled` | `true` | | The `keys.fast` keys + wheel give long steps with no acceleration. |
 | `fastFactor` | `4` | 1.5–20 | Distance multiplier for fast steps. |
 | `output` | `"auto"` | `auto`, `precise`, `lines`, `notches` | Steps sent to apps. See below. |
+
+**`sidewaysOutput` values:**
+
+- `horizontal`: horizontal wheel events, like a tilt wheel.
+- `shift`: normal wheel events while Shift is held, so the app scrolls sideways itself. Needs
+  `keys.sideways` to be exactly `Shift`; otherwise `horizontal` is used.
+- `scrollbar`: moves the standard horizontal scroll bar under the cursor. Falls back to
+  `horizontal` if there isn't one.
+- `auto`: picks one per app. `shift` for browsers, Electron, GTK, Java and WPF apps;
+  `horizontal` for File Explorer, Office, Visual Studio, Qt and WinUI apps; `scrollbar` for
+  other windows with a standard scroll bar; `shift` for everything else.
 
 **`output` values:**
 

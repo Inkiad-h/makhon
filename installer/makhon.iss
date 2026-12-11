@@ -1,5 +1,5 @@
 ; Makhon installer (Inno Setup 6). Built by build.ps1, which passes the version and folders:
-;   ISCC /DAppVersion=0.1.0 /DSourceDir=..\dist\Makhon /DOutputDir=..\dist installer\makhon.iss
+;   ISCC /DAppVersion=0.1.1 /DSourceDir=..\dist\Makhon /DOutputDir=..\dist installer\makhon.iss
 ;
 ; Per-user install into %LOCALAPPDATA%\Programs\Makhon: no admin rights, no UAC prompt.
 ; makhon.exe adds its own "start with Windows" entry when it runs; uninstalling removes it.
