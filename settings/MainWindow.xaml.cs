@@ -105,6 +105,10 @@ public sealed partial class MainWindow : Window
         });
     }
 
+    public Uri PrivacyPolicy => Updates.PrivacyPolicy;
+    private void AutoUpdatesOn_Click(object sender, RoutedEventArgs e) => VM.AnswerOffer(turnOn: true);
+    private void AutoUpdatesNotNow_Click(object sender, RoutedEventArgs e) => VM.AnswerOffer(turnOn: false);
+
     private void Resume_Click(object sender, RoutedEventArgs e) => VM.Enabled = true;
 
     internal void BringToFront()

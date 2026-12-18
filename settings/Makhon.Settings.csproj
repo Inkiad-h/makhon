@@ -24,7 +24,7 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <Product>Makhon</Product>
     <Company>Indiscreet.studio</Company>
     <Authors>Inkiad Haider</Authors>
@@ -42,9 +42,30 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.ML" Version="2.7.0" ExcludeAssets="all" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Search" Version="2.7.0" ExcludeAssets="all" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Widgets" Version="2.7.0" ExcludeAssets="all" />
+    <!-- ...and the ML package brings this one in by itself (onnxruntime, DirectML: ~44 MB). -->
+    <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Version="2.5.96" ExcludeAssets="all" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
+  </ItemGroup>
+
+  <!-- Microsoft Store package (build-store.ps1 passes -p:MakhonStore=true). The settings app
+       becomes the packaging project: it packs itself, makhon.exe and the Store logos into one
+       MSIX that uses the shared Windows App SDK runtime from the Store instead of carrying
+       its own copy. Unsigned: the Store signs it. -->
+  <PropertyGroup Condition="'$(MakhonStore)' == 'true'">
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <AppxBundle>Never</AppxBundle>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+    <GenerateTestArtifacts>false</GenerateTestArtifacts>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MakhonStore)' == 'true'">
+    <AppxManifest Include="$(MakhonStoreManifest)" />
+    <Content Include="..\store\Images\*.png" Link="Images\%(Filename)%(Extension)" />
+    <Content Include="$(MakhonCoreExe)" Link="makhon.exe" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

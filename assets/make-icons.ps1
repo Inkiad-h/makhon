@@ -85,3 +85,43 @@ $big = Draw-Icon 256 $false
 $big.Save((Join-Path $here 'makhon.png'), [System.Drawing.Imaging.ImageFormat]::Png)
 $big.Dispose()
 Write-Output "icons written to $here"
+
+# The Microsoft Store package's logos (store\Images), at every scale Windows picks from.
+# The icon fills the 44x44 logo (taskbar, Start, title bar) and sits centred on the larger ones.
+$images = Join-Path (Split-Path -Parent $here) 'store\Images'
+New-Item -ItemType Directory -Force $images | Out-Null
+Get-ChildItem $images -Filter *.png | Remove-Item
+
+function Save-Logo([string]$name, [int]$w, [int]$h, [double]$fill) {
+    $s = [int][Math]::Round([Math]::Min($w, $h) * $fill)
+    $icon = Draw-Icon $s $false
+    $bmp = New-Object System.Drawing.Bitmap $w, $h, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.Clear([System.Drawing.Color]::Transparent)
+    $g.DrawImageUnscaled($icon, [int](($w - $s) / 2), [int](($h - $s) / 2))
+    $g.Dispose(); $icon.Dispose()
+    $bmp.Save((Join-Path $images $name), [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
+}
+
+$scales = 100, 125, 150, 200, 400
+foreach ($scale in $scales) {
+    $k = $scale / 100
+    Save-Logo "Square44x44Logo.scale-$scale.png" ([Math]::Round(44 * $k)) ([Math]::Round(44 * $k)) 1.0
+    Save-Logo "Square150x150Logo.scale-$scale.png" ([Math]::Round(150 * $k)) ([Math]::Round(150 * $k)) 0.66
+    Save-Logo "Wide310x150Logo.scale-$scale.png" ([Math]::Round(310 * $k)) ([Math]::Round(150 * $k)) 0.66
+    Save-Logo "StoreLogo.scale-$scale.png" ([Math]::Round(50 * $k)) ([Math]::Round(50 * $k)) 1.0
+}
+foreach ($size in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+    Save-Logo "Square44x44Logo.targetsize-$size.png" $size $size 1.0
+    Save-Logo "Square44x44Logo.targetsize-${size}_altform-unplated.png" $size $size 1.0
+    Save-Logo "Square44x44Logo.targetsize-${size}_altform-lightunplated.png" $size $size 1.0
+}
+Write-Output "Store logos written to $images"
+
+# For the Store listing itself (uploaded in Partner Center, not packed): the 1:1 app tile icon.
+$listing = Join-Path (Split-Path -Parent $here) 'store\listing'
+New-Item -ItemType Directory -Force $listing | Out-Null
+$images = $listing
+Save-Logo 'AppTileIcon-300x300.png' 300 300 0.9
+Write-Output "Store listing icon written to $listing"

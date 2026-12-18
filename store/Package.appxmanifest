@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Makhon's Microsoft Store package. build-store.ps1 copies this file, fills in the version
+  from Cargo.toml, and packs it with makhon.exe and the settings app.
+
+  Before the first upload, replace the three IDENTITY values with the ones Partner Center
+  shows under Product management > Product identity (they must match exactly):
+    Identity Name         "Package/Identity/Name"
+    Identity Publisher    "Package/Identity/Publisher"        (CN=...)
+    PublisherDisplayName  "Package/Properties/PublisherDisplayName"
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+
+  <Identity
+    Name="IDENTITY-NAME-FROM-PARTNER-CENTER"
+    Publisher="CN=IDENTITY-PUBLISHER-FROM-PARTNER-CENTER"
+    Version="0.0.0.0" />
+
+  <Properties>
+    <DisplayName>Makhon</DisplayName>
+    <PublisherDisplayName>PUBLISHER-DISPLAY-NAME-FROM-PARTNER-CENTER</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+
+  <Applications>
+    <!-- The engine. It owns the tray icon and opens Makhon.Settings.exe (a helper in the same
+         package) when asked. -->
+    <Application Id="Makhon" Executable="makhon.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Makhon"
+        Description="Smooth scrolling for every Windows app"
+        BackgroundColor="transparent"
+        Square150x150Logo="Images\Square150x150Logo.png"
+        Square44x44Logo="Images\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Images\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- "Start with Windows". Enabled once the user has started Makhon once; the
+             settings app turns it on and off (TaskId must match Services\Packaged.cs). -->
+        <desktop:Extension Category="windows.startupTask" Executable="makhon.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="MakhonStartup" Enabled="true" DisplayName="Makhon" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- A desktop (Win32) app: needed for the mouse hook, the tray icon and SendInput. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

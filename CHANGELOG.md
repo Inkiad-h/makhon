@@ -6,6 +6,31 @@ All notable changes to Makhon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+### Changed
+
+- The installer is now a single window that looks like the Windows 11 App Installer: it uses
+  your accent colour, follows light and dark mode, and can start Makhon when it's done. It no
+  longer asks for a folder; run the setup with `/DIR="C:\path"` to pick one.
+
+### Added
+
+- Updates, in Settings: check with a button, or let Makhon check once a day and either tell you
+  or install while you're away from the PC. Automatic checks are off until you turn them on;
+  a banner offers that once and links to the privacy policy. Your settings are backed up
+  first, a version that doesn't work is undone, and only updates signed with Makhon's own key
+  are installed. The zip version only tells you.
+- Microsoft Store package (MSIX, x64 and ARM64), built by `build-store.ps1`. In the Store
+  version, Start with Windows is the package's startup task, so it also shows up in
+  Settings > Apps > Startup.
+- Privacy policy (PRIVACY.md).
+
+### Fixed
+
+- One bad value in `settings.json` no longer resets every setting, and settings from a newer
+  version are kept instead of dropped.
+
 ## [0.1.1] - 2026-12-11
 
 ### Changed
@@ -66,6 +91,7 @@ The first public release.
 
 - Per-user installer (`Makhon-0.1.0-Setup.exe`) that needs no admin rights, and a portable zip.
 
-[Unreleased]: https://github.com/Inkiad-h/makhon/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Inkiad-h/makhon/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Inkiad-h/makhon/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Inkiad-h/makhon/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Inkiad-h/makhon/releases/tag/v0.1.0

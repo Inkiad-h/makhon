@@ -70,6 +70,29 @@ jobs:
         shell: pwsh
         run: ./tools/smoke.ps1 -Arch ${{ matrix.arch }}
 
+      # Microsoft Store package. A test-signed copy is installed and tried here; the real one
+      # (built once store/Package.appxmanifest has the Partner Center identity) is what gets
+      # bundled for upload.
+      - name: Build the Store package
+        shell: pwsh
+        run: |
+          ./build-store.ps1 -Arch ${{ matrix.arch }} -NoBundle -Test
+          if ((Get-Content store/Package.appxmanifest -Raw) -notmatch 'FROM-PARTNER-CENTER') {
+            ./build-store.ps1 -Arch ${{ matrix.arch }} -NoBundle
+          }
+
+      - name: Install the Store package and try it out
+        shell: pwsh
+        run: ./tools/smoke-store.ps1 -Arch ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-${{ matrix.arch }}
+          path: |
+            dist/Makhon-*-${{ matrix.arch }}.msix
+            !dist/*-test-*.msix
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

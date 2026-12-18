@@ -1,6 +1,7 @@
 ; Makhon installer (Inno Setup 6). Built by build.ps1, which passes the version and folders:
-;   ISCC /DAppVersion=0.1.1 /DArch=x64 /DSourceDir=..\dist\Makhon /DOutputDir=..\dist installer\makhon.iss
+;   ISCC /DAppVersion=0.1.2 /DArch=x64 /DSourceDir=..\dist\Makhon /DOutputDir=..\dist installer\makhon.iss
 ;
+; The window (one page, like the Windows 11 App Installer) is in window.iss.
 ; Per-user install into %LOCALAPPDATA%\Programs\Makhon: no admin rights, no UAC prompt.
 ; makhon.exe adds its own "start with Windows" entry when it runs; uninstalling removes it.
 
@@ -25,8 +26,10 @@
   #define OutputDir "..\dist"
 #endif
 
+#define AppGuid "6F0C2E7A-8B9B-4C5E-9E2B-4D61A3B7C0F1"
+
 [Setup]
-AppId={{6F0C2E7A-8B9B-4C5E-9E2B-4D61A3B7C0F1}
+AppId={{{#AppGuid}}
 AppName=Makhon
 AppVersion={#AppVersion}
 AppVerName=Makhon {#AppVersion}
@@ -40,6 +43,8 @@ VersionInfoCompany=Indiscreet.studio
 VersionInfoDescription=Makhon setup
 DefaultDirName={autopf}\Makhon
 DisableProgramGroupPage=yes
+DisableWelcomePage=yes
+DisableDirPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed={#Architectures}
 ArchitecturesInstallIn64BitMode={#Architectures}
@@ -73,8 +78,11 @@ Name: "{autodesktop}\Makhon"; Filename: "{app}\makhon.exe"; Tasks: desktopicon
 ; Not written here: only removed on uninstall (makhon.exe adds it itself).
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Makhon"; ValueType: none; Flags: uninsdeletevalue
 
-[Run]
-Filename: "{app}\makhon.exe"; Description: "Start Makhon"; Flags: postinstall nowait skipifsilent
+[UninstallDelete]
+; Downloaded updates. Settings (and their backups) stay unless the question below says otherwise.
+Type: filesandordirs; Name: "{localappdata}\Makhon\updates"
+
+#include "window.iss"
 
 [Code]
 // Ask any running Makhon (engine and settings window) to close, and wait for it.
@@ -101,6 +109,47 @@ begin
     Result := 'Makhon is still running. Quit it from its tray icon, then try again.'
   else
     Result := '';
+  Problem := Result;
+end;
+
+procedure InitializeWizard();
+begin
+  BuildWindow;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  // The one page is the wizard's Ready page. With "Launch when ready" on, finishing needs no page.
+  Result := (PageID = wpSelectTasks) or ((PageID = wpFinished) and LaunchAfter);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  WindowPageChanged(CurPageID);
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+begin
+  WindowProgress(CurProgress, MaxProgress);
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  // Nothing has happened yet, so just close. Stopping halfway still asks.
+  if CurPageID <> wpInstalling then Confirm := False;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+begin
+  if (CurStep = ssDone) and LaunchAfter and not WizardSilent then
+    ExecAsOriginalUser(ExpandConstant('{app}\makhon.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
+procedure DeinitializeSetup();
+begin
+  CloseWindowPainting;
 end;
 
 function InitializeUninstall(): Boolean;

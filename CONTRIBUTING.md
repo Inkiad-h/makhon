@@ -38,6 +38,17 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 `tools/probe` drives the real engine with synthetic wheel events to measure latency and
 smoothness. It briefly takes over the wheel, so only run it when you aren't using the mouse.
 
+## Releasing (maintainer)
+
+Publishing a GitHub release builds the installers from its tag and attaches them. The last file
+it adds is `makhon-update.txt`, signed by `tools/sign-update.ps1`; installed copies only update
+to a release that has it. Pre-releases are never offered.
+
+The signing key is the repository secret `MAKHON_UPDATE_KEY`, and its public half is
+`core/update-key.txt`. Keep a backup of the private key somewhere safe: GitHub doesn't show
+secrets again, and installed copies trust no other key. If it is lost, make a new pair with
+`tools/sign-update.ps1 -NewKey <file>`; everyone then has to install one version by hand.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).

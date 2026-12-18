@@ -20,6 +20,42 @@ jobs:
     with:
       ref: ${{ github.event.release.tag_name || inputs.tag }}
 
+  # The Microsoft Store bundle (x64 + ARM64), as a workflow artifact to upload to Partner
+  # Center by hand. Skipped until store/Package.appxmanifest has the Partner Center identity.
+  store:
+    needs: build
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: store-*
+          path: dist
+          merge-multiple: true
+
+      - name: Bundle
+        id: bundle
+        shell: pwsh
+        run: |
+          if (-not (Get-ChildItem dist -Filter *.msix -ErrorAction SilentlyContinue)) {
+            Write-Host 'No Store packages: store/Package.appxmanifest still has the placeholder identity.'
+            exit 0
+          }
+          ./build-store.ps1 -BundleOnly
+          "made=true" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        if: steps.bundle.outputs.made == 'true'
+        with:
+          name: store-bundle
+          path: dist/*.msixbundle
+          if-no-files-found: error
+
   upload:
     needs: build
     runs-on: windows-latest
@@ -30,6 +66,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
       - uses: actions/download-artifact@v4
         with:
           pattern: makhon-*
@@ -51,3 +92,14 @@ jobs:
           $files = Get-ChildItem Makhon-*.exe, Makhon-*.zip
           $files | ForEach-Object { "{0} *{1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content SHA256SUMS.txt -Encoding ascii
           gh release upload $env:TAG $files.Name SHA256SUMS.txt --clobber
+
+      # Last, so installed copies only hear about this version once its files are there. Windows
+      # PowerShell on purpose: the key code is tested with it. Needs the MAKHON_UPDATE_KEY secret.
+      - name: Sign it for the built-in updater
+        shell: powershell
+        env:
+          MAKHON_UPDATE_KEY: ${{ secrets.MAKHON_UPDATE_KEY }}
+        run: |
+          ./tools/sign-update.ps1 -Version $env:TAG.TrimStart('v') -Folder dist
+          gh release upload $env:TAG dist/makhon-update.txt --clobber
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

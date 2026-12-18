@@ -40,7 +40,7 @@ internal sealed class SettingsStore : IDisposable
         _saveTimer.Tick += (_, _) => SaveNow();
 
         Directory.CreateDirectory(Folder);
-        Current = Read() ?? new SettingsModel();
+        Current = Read(attempts: 40) ?? StartOver();
         if (!File.Exists(FilePath)) SaveNow();
 
         try
@@ -60,9 +60,24 @@ internal sealed class SettingsStore : IDisposable
         }
     }
 
-    private SettingsModel? Read()
+    /// <summary>Defaults, because there is no settings file or it can't be read. If there is one,
+    /// keep a copy: the next change would write over it.</summary>
+    private static SettingsModel StartOver()
     {
-        for (var attempt = 0; attempt < 3; attempt++)
+        try
+        {
+            if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".unreadable", overwrite: true);
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
+        return new SettingsModel();
+    }
+
+    private SettingsModel? Read(int attempts = 3)
+    {
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
             try
             {
