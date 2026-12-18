@@ -1,3 +1,6 @@
 * text=auto
 *.ico binary
 *.png binary
+# Signed: every byte counts.
+core/tests/*.txt -text
+core/update-key.txt -text

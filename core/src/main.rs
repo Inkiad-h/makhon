@@ -3,6 +3,8 @@
 //! Flags:
 //!   --background        start without opening the settings window (used at login)
 //!   --quit              ask a running Makhon to quit
+//!   --update <what>   check for, download or install an update, then exit (update.rs)
+//!   --updated         just installed by an update: say so once the user is back
 //!   --accept-injected   also smooth synthetic wheel input (end-to-end tests only)
 
 #![windows_subsystem = "windows"]
@@ -22,17 +24,23 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |f: &str| args.iter().any(|a| a.eq_ignore_ascii_case(f));
+    // The Store package's startup task passes no flags, so ask Windows (package.rs).
+    let background = || has("--background") || makhon_core::package::started_by_startup_task();
 
     if has("--quit") {
         app::post_to_running(shared::msg::QUIT);
         return;
     }
 
+    if args.first().is_some_and(|a| a == "--update") {
+        std::process::exit(makhon_core::update::run(&args[1..]));
+    }
+
     let mutex_name = makhon_core::win::wide(r"Local\Makhon.Core.SingleInstance");
     let _mutex = unsafe { CreateMutexW(std::ptr::null(), 1, mutex_name.as_ptr()) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         // Already running: a normal launch opens its settings.
-        if !has("--background") {
+        if !background() {
             app::post_to_running(shared::msg::OPEN_SETTINGS);
         }
         return;
@@ -62,7 +70,7 @@ fn main() {
         .ok();
 
     let testing = has("--accept-injected");
-    app::run(!testing && (first_run || !has("--background")));
+    app::run(!testing && (first_run || !background()), has("--updated"));
 
     // Shut down: stop the engine, unhook.
     shared::SHUTDOWN.store(true, Ordering::SeqCst);

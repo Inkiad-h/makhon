@@ -141,7 +141,7 @@
             </tk:SettingsCard>
 
             <TextBlock Text="Startup" Style="{StaticResource SectionHeaderStyle}" />
-            <tk:SettingsCard Header="Start with Windows" Description="Makhon runs quietly in the background from sign-in.">
+            <tk:SettingsCard Header="Start with Windows" Description="{x:Bind VM.LaunchAtLoginDescription, Mode=OneWay}">
                 <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7E8;" /></tk:SettingsCard.HeaderIcon>
                 <ToggleSwitch IsOn="{x:Bind VM.LaunchAtLogin, Mode=TwoWay}" />
             </tk:SettingsCard>

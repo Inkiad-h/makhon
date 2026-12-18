@@ -21,8 +21,9 @@ use windows_sys::Win32::UI::Input::{
     RIDEV_DEVNOTIFY, RIDEV_INPUTSINK, RIM_TYPEMOUSE, RegisterRawInputDevices,
 };
 use windows_sys::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
-    NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, QUERY_USER_NOTIFICATION_STATE,
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_RESPECT_QUIET_TIME, NIIF_USER,
+    NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONUSERCLICK, NIN_SELECT,
+    NOTIFYICON_VERSION_4, NOTIFYICONDATAW, QUERY_USER_NOTIFICATION_STATE,
     SHQueryUserNotificationState, Shell_NotifyIconW, ShellExecuteW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -32,12 +33,14 @@ use crate::hook::WM_REHOOK;
 use crate::osd;
 use crate::settings::{self, AppRule, Settings};
 use crate::shared::{self, CORE_WINDOW_CLASS, STATS, msg};
+use crate::update;
 use crate::win::{self, wide};
 
 const WM_TRAY: u32 = WM_APP + 1;
 const TIMER_POLL: usize = 1; // settings file + fullscreen, 500 ms
 const TIMER_WATCHDOG: usize = 2; // hook health, 2 s
 const TIMER_STATE: usize = 3; // state.json, 1 s
+const TIMER_UPDATE: usize = 4; // updates (update.rs), 1 min
 /// Global shortcuts: (id, name in state.json).
 const HOTKEY_PAUSE: i32 = 1;
 const HOTKEY_APP: i32 = 2;
@@ -52,6 +55,7 @@ const CMD_SETTINGS: usize = 10;
 const CMD_PAUSE: usize = 11;
 const CMD_APP_OFF: usize = 12;
 const CMD_QUIT: usize = 13;
+const CMD_UPDATE: usize = 14;
 
 const RI_MOUSE_WHEEL: u16 = 0x0400;
 const RI_MOUSE_HWHEEL: u16 = 0x0800;
@@ -69,6 +73,9 @@ struct App {
     last_raw_count: u64,
     state_dirty: bool,
     last_state: String,
+    updates: update::Ticker,
+    /// Just updated: say so once the user is back.
+    updated: bool,
 }
 
 static mut APP: Option<App> = None;
@@ -232,8 +239,10 @@ const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE: &str = "Makhon";
 
 fn set_autostart(on: bool) {
-    // Test runs must never touch the real login entry.
-    if shared::ACCEPT_INJECTED.load(Ordering::Relaxed)
+    // Test runs must never touch the real login entry. In the Store package the settings app
+    // owns the startup task instead (see package.rs).
+    if crate::package::is_packaged()
+        || shared::ACCEPT_INJECTED.load(Ordering::Relaxed)
         || std::env::var_os("MAKHON_CONFIG_DIR").is_some()
     {
         return;
@@ -417,6 +426,14 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
                 wide(&format!("Turn off for {name}")).as_ptr(),
             );
         }
+        if let Some(version) = &app().updates.offer {
+            AppendMenuW(
+                menu,
+                MF_STRING,
+                CMD_UPDATE,
+                wide(&format!("Update to {version}\u{2026}")).as_ptr(),
+            );
+        }
         AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
         AppendMenuW(menu, MF_STRING, CMD_QUIT, wide("Quit Makhon").as_ptr());
         SetMenuDefaultItem(menu, CMD_SETTINGS as u32, 0);
@@ -434,6 +451,7 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
             CMD_SETTINGS => open_settings(),
             CMD_PAUSE => toggle_pause(),
             CMD_APP_OFF => turn_off_last_app(),
+            CMD_UPDATE => open_settings_at("settings"),
             CMD_QUIT => {
                 DestroyWindow(hwnd);
             }
@@ -455,13 +473,23 @@ fn settings_exe() -> Option<PathBuf> {
 }
 
 pub fn open_settings() {
+    open_settings_at("");
+}
+
+/// Open the settings window on one of its pages ("" = wherever it opens by itself).
+fn open_settings_at(page: &str) {
+    let args = if page.is_empty() {
+        String::new()
+    } else {
+        format!("--page {page}")
+    };
     match settings_exe() {
         Some(exe) => unsafe {
             ShellExecuteW(
                 std::ptr::null_mut(),
                 wide("open").as_ptr(),
                 wide(&exe.to_string_lossy()).as_ptr(),
-                std::ptr::null(),
+                wide(&args).as_ptr(),
                 std::ptr::null(),
                 SW_SHOWNORMAL,
             );
@@ -575,6 +603,69 @@ fn poll() {
         0
     };
     shared::FULLSCREEN_PID.store(pid, Ordering::Relaxed);
+    if a.updated && update::idle_seconds() < 3 && !busy {
+        a.updated = false;
+        osd::show(
+            "Makhon was updated",
+            &format!("Now version {}", update::VERSION),
+        );
+    }
+}
+
+/// Once a minute. With updates off (the default) this only reads one setting. The engine never
+/// goes online itself: it starts `makhon.exe --update` (update.rs) when there's something to do.
+fn update_tick() {
+    let a = app();
+    update::clean_up();
+    let cfg = shared::settings().load();
+    let mode = cfg.settings.updates.as_str();
+    if !update::is_on(mode) {
+        a.updates.offer = None;
+        return;
+    }
+    let status = update::read_status();
+    let todo = a.updates.minute(&update::Now {
+        mode,
+        origin: update::origin(),
+        status: &status,
+        unix: update::unix_now(),
+        away: update::idle_seconds() >= 60 && shared::FULLSCREEN_PID.load(Ordering::Relaxed) == 0,
+        settings_open: status.status == "ready" && update::own_settings_open(),
+        told: &update::told(),
+    });
+    if let Some(args) = todo.run {
+        update::spawn(args);
+    }
+    if let Some(version) = todo.tell {
+        update::set_told(&version);
+        tell_about_update(&version);
+    }
+}
+
+/// A Windows notification (it waits in the notification centre); without a tray icon there
+/// can't be one, so the on-screen note instead.
+fn tell_about_update(version: &str) {
+    let title = format!("Makhon {version} is available");
+    let a = app();
+    if !a.icon_shown {
+        osd::show(&title, "Open Makhon's settings to get it");
+        return;
+    }
+    let mut nid = icon_data(a.hwnd);
+    nid.uFlags |= NIF_INFO;
+    nid.dwInfoFlags = NIIF_USER | NIIF_RESPECT_QUIET_TIME;
+    let put = |to: &mut [u16], text: &str| {
+        let last = to.len() - 1;
+        for (slot, c) in to[..last].iter_mut().zip(text.encode_utf16()) {
+            *slot = c;
+        }
+    };
+    let (mut head, mut body) = (nid.szInfoTitle, nid.szInfo);
+    put(&mut head, &title);
+    put(&mut body, "Click to open Makhon's settings and get it.");
+    nid.szInfoTitle = head;
+    nid.szInfo = body;
+    unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid) };
 }
 
 /// Windows silently removes a low-level hook that stalls. If Raw Input keeps seeing wheel
@@ -698,6 +789,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, m: u32, wparam: WPARAM, lparam: LP
                 TIMER_POLL => poll(),
                 TIMER_WATCHDOG => watchdog(),
                 TIMER_STATE => write_state(false),
+                TIMER_UPDATE => update_tick(),
                 _ => {}
             },
             WM_TRAY => {
@@ -707,6 +799,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, m: u32, wparam: WPARAM, lparam: LP
                 match event {
                     NIN_SELECT | WM_LBUTTONUP => open_settings(),
                     WM_CONTEXTMENU => show_menu(hwnd, x, y),
+                    NIN_BALLOONUSERCLICK => open_settings_at("settings"),
                     _ => {}
                 }
             }
@@ -724,6 +817,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, m: u32, wparam: WPARAM, lparam: LP
                 measure_monitors();
             }
             WM_POWERBROADCAST if wparam == PBT_APMRESUMEAUTOMATIC as usize => {
+                app().updates.woke();
                 shared::RESET.store(true, Ordering::Release);
                 rehook();
             }
@@ -777,7 +871,7 @@ fn read_wheel_lines() {
 }
 
 /// Create the hidden window and run the message loop until Quit.
-pub fn run(open_settings_now: bool) {
+pub fn run(open_settings_now: bool, just_updated: bool) {
     unsafe {
         let module = GetModuleHandleW(std::ptr::null());
         let class = wide(CORE_WINDOW_CLASS);
@@ -820,6 +914,8 @@ pub fn run(open_settings_now: bool) {
             last_raw_count: 0,
             state_dirty: true,
             last_state: String::new(),
+            updates: update::Ticker::default(),
+            updated: just_updated,
         });
         read_wheel_lines();
         measure_monitors();
@@ -829,6 +925,7 @@ pub fn run(open_settings_now: bool) {
         SetTimer(hwnd, TIMER_POLL, 500, None);
         SetTimer(hwnd, TIMER_WATCHDOG, 2000, None);
         SetTimer(hwnd, TIMER_STATE, 1000, None);
+        SetTimer(hwnd, TIMER_UPDATE, 60_000, None);
         write_state(true);
         if open_settings_now {
             open_settings();

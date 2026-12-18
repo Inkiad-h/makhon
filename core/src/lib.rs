@@ -6,6 +6,8 @@
 //! * **engine** (`engine.rs`): physics per display frame, `SendInput` out.
 //! * **main** (`app.rs`): tray icon, Raw Input, settings reloads, watchdog, shortcuts and
 //!   the on-screen note (`osd.rs`).
+//!
+//! Going online for updates happens in a separate, short-lived process (`update.rs`).
 
 pub mod app;
 pub mod devices;
@@ -13,8 +15,10 @@ pub mod engine;
 pub mod hook;
 pub mod log;
 pub mod osd;
+pub mod package;
 pub mod physics;
 pub mod ring;
 pub mod settings;
 pub mod shared;
+pub mod update;
 pub mod win;

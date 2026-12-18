@@ -20,6 +20,11 @@ arc-swap = "1.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# Only used in the Store package: how Windows started us (startup task or not).
+[dependencies.windows]
+version = "0.62"
+features = ["ApplicationModel", "ApplicationModel_Activation"]
+
 [dependencies.windows-sys]
 workspace = true
 features = [
@@ -27,11 +32,17 @@ features = [
     "Win32_Devices_HumanInterfaceDevice",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
     "Win32_Security",
+    "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
     "Win32_System_Performance",
     "Win32_System_Registry",
+    "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_HiDpi",
     "Win32_UI_Input",

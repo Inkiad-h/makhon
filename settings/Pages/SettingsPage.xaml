@@ -6,10 +6,43 @@
     xmlns:local="using:Makhon.Settings"
     xmlns:tk="using:CommunityToolkit.WinUI.Controls">
 
+    <Page.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary x:Key="Dark">
+                <!-- The stock colour, #393D1B, is olive rather than green. -->
+                <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#1D3A25" />
+            </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
+        <!-- The bar opens, the badge pops in, then the tick is drawn. -->
+        <Storyboard x:Name="UpToDateMotion">
+            <DoubleAnimation Storyboard.TargetName="UpToDateBar" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.2" />
+            <DoubleAnimation Storyboard.TargetName="UpToDateShift" Storyboard.TargetProperty="Y" From="-12" To="0" Duration="0:0:0.3">
+                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+        <Storyboard x:Name="TickMotion">
+            <DoubleAnimation Storyboard.TargetName="BadgeScale" Storyboard.TargetProperty="ScaleX" From="0.4" To="1" BeginTime="0:0:0.1" Duration="0:0:0.35">
+                <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.6" /></DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="BadgeScale" Storyboard.TargetProperty="ScaleY" From="0.4" To="1" BeginTime="0:0:0.1" Duration="0:0:0.35">
+                <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.6" /></DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Tick" Storyboard.TargetProperty="StrokeDashOffset" EnableDependentAnimation="True">
+                <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="9" />
+                <DiscreteDoubleKeyFrame KeyTime="0:0:0.25" Value="9" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.6" Value="0">
+                    <EasingDoubleKeyFrame.EasingFunction><CubicEase EasingMode="EaseOut" /></EasingDoubleKeyFrame.EasingFunction>
+                </EasingDoubleKeyFrame>
+            </DoubleAnimationUsingKeyFrames>
+        </Storyboard>
+        </ResourceDictionary>
+    </Page.Resources>
+
     <ScrollViewer>
         <StackPanel Padding="36,12,36,36" MaxWidth="1000" Spacing="{StaticResource SettingsCardSpacing}">
             <TextBlock Text="Settings" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Makhon itself: how it looks, the engine, and your settings file."
+            <TextBlock Text="Makhon itself: how it looks, the engine, updates, and your settings file."
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
 
             <TextBlock Text="Appearance" Style="{StaticResource SectionHeaderStyle}" />
@@ -29,6 +62,40 @@
                     <Button Content="Start" Click="Start_Click" Visibility="{x:Bind local:Fmt.Hide(VM.CoreRunning), Mode=OneWay}" />
                     <Button Content="Quit Makhon" Click="Quit_Click" Visibility="{x:Bind local:Fmt.Show(VM.CoreRunning), Mode=OneWay}" />
                 </StackPanel>
+            </tk:SettingsCard>
+
+            <TextBlock Text="Updates" Style="{StaticResource SectionHeaderStyle}" />
+            <tk:SettingsCard Header="{x:Bind VM.UpdateHeader}" Description="{x:Bind VM.UpdateText, Mode=OneWay}" Visibility="{x:Bind local:Fmt.Hide(FromStore)}">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE895;" /></tk:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ProgressRing Width="20" Height="20" IsActive="{x:Bind VM.UpdateBusy, Mode=OneWay}" Visibility="{x:Bind local:Fmt.Show(VM.UpdateBusy), Mode=OneWay}" />
+                    <HyperlinkButton Content="What's new" Click="WhatsNew_Click" Visibility="{x:Bind local:Fmt.Show(VM.UpdateOffered), Mode=OneWay}" />
+                    <Button Content="{x:Bind VM.UpdateAction, Mode=OneWay}" Click="Update_Click" MinWidth="120"
+                            IsEnabled="{x:Bind local:Fmt.Not(VM.UpdateBusy), Mode=OneWay}" Style="{x:Bind ButtonLook(VM.UpdateOffered), Mode=OneWay}" />
+                </StackPanel>
+            </tk:SettingsCard>
+            <Grid x:Name="UpToDateBar" Visibility="Collapsed" Padding="17,12" ColumnSpacing="20" CornerRadius="{ThemeResource ControlCornerRadius}"
+                  Background="{ThemeResource InfoBarSuccessSeverityBackgroundBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid.RenderTransform><TranslateTransform x:Name="UpToDateShift" /></Grid.RenderTransform>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid Width="20" Height="20" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" AutomationProperties.AccessibilityView="Raw">
+                    <Grid.RenderTransform><ScaleTransform x:Name="BadgeScale" /></Grid.RenderTransform>
+                    <Ellipse Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+                    <!-- The tick is 8.4 strokes long, so a dash of 9 covers it. -->
+                    <Path x:Name="Tick" Data="M5.6,10.4 L8.7,13.5 L14.6,7.2" Stroke="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                          StrokeThickness="1.6" StrokeLineJoin="Round" StrokeDashArray="9,20" StrokeDashOffset="0" />
+                </Grid>
+                <TextBlock x:Name="UpToDateLine" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"><Run Text="Makhon is up to date" FontWeight="SemiBold" /><Run Text="&#160; " /><Run Text="{x:Bind VM.UpToDateText}" /></TextBlock>
+            </Grid>
+            <tk:SettingsCard Header="Automatic updates" Description="{x:Bind VM.UpdateChoiceText}" Visibility="{x:Bind local:Fmt.Hide(FromStore)}">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE896;" /></tk:SettingsCard.HeaderIcon>
+                <ComboBox MinWidth="200" ItemsSource="{x:Bind VM.UpdateChoices}" SelectedIndex="{x:Bind VM.UpdatesIndex, Mode=TwoWay}" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="{x:Bind VM.UpdateHeader}" Description="The Microsoft Store keeps Makhon up to date." Visibility="{x:Bind local:Fmt.Show(FromStore)}">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE895;" /></tk:SettingsCard.HeaderIcon>
             </tk:SettingsCard>
 
             <TextBlock Text="Backup" Style="{StaticResource SectionHeaderStyle}" />

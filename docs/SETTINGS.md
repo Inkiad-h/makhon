@@ -6,8 +6,10 @@ half a second.
 
 - **Missing fields** take their defaults, so a file holding only `{}` is valid.
 - **Out-of-range numbers** are clamped to the ranges below.
+- **Unknown fields** are kept, so a newer version's settings survive an older one.
 - **Invalid files.** If the file can't be read at startup (after a few retries), it is
-  renamed to `settings.json.broken` and defaults are used. While Makhon is running, an
+  renamed to `settings.json.broken`. Everything in it that is still usable is kept; the rest
+  takes its defaults. The settings window leaves a copy named `settings.json.unreadable`. While Makhon is running, an
   invalid edit is ignored and the current settings stay in force.
 - **Saving.** Both programs save atomically: they write a temporary file, then rename it
   over the real one. Neither ever sees half a file.
@@ -25,6 +27,7 @@ Set `MAKHON_CONFIG_DIR` to use another folder instead. Tests and the probe use t
   "pauseHotkey": "Ctrl+Alt+S",
   "toggleAppHotkey": "",
   "nextFeelHotkey": "Ctrl+Alt+F",
+  "updates": "off",
   "keys": { "precise": "Alt", "fast": "Win", "sideways": "Shift" },
   "profile": {
     "feel": "balanced",
@@ -74,6 +77,8 @@ Set `MAKHON_CONFIG_DIR` to use another folder instead. Tests and the probe use t
 | `pauseHotkey` | `""` | Global shortcut to pause smoothing, for example `"Ctrl+Alt+S"`: modifiers (`Ctrl`, `Alt`, `Shift`, `Win`), then one letter, digit or F-key. Empty means none. |
 | `toggleAppHotkey` | `""` | Global shortcut to turn Makhon off, or back on, for the app in front. |
 | `nextFeelHotkey` | `""` | Global shortcut to switch feel: Snappy → Balanced → Glide (→ Custom). |
+| `updates` | `"off"` | `off`: only check when asked. `notify`: check once a day and tell. `auto`: also install while nobody is using the PC. The zip version never installs; the Store version ignores this. |
+| `updatesAsked` | `false` | The settings window has had an answer to its offer to turn on automatic updates, so it doesn't ask again. |
 | `keys` | see below | Keys held while turning the wheel. |
 | `customFeel` | absent | Written by the engine when the feel shortcut moves away from a hand-tuned profile. It holds the seven feel fields so "Custom" can come back. |
 
@@ -182,4 +187,7 @@ The settings window fills this list from the mice the engine sees.
 |---|---|
 | `%APPDATA%\Makhon\appearance.txt` | The theme of the settings window and the on-screen note: `system` (the default, follows Windows), `light` or `dark`. |
 | `%LOCALAPPDATA%\Makhon\state.json` | Written by the engine for the settings window: running or paused, devices, recent apps, counters, and `hotkeysTaken` (shortcuts another app already owns). Read-only from your side. |
+| `%LOCALAPPDATA%\Makhon\update.json` | The last update check and its result. Safe to delete. |
+| `%LOCALAPPDATA%\Makhon\updates` | A downloaded update until it is installed, and the log of the last install (`setup.log`). |
+| `%LOCALAPPDATA%\Makhon\backups` | `settings.json` and `appearance.txt` from before each of the last five updates. |
 | `%LOCALAPPDATA%\Makhon\makhon.log` | Only with `MAKHON_LOG=1`. |

@@ -19,7 +19,7 @@ public sealed partial class AboutPage : Page
     {
         InitializeComponent();
         var state = Core.ReadState();
-        var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.1.1";
+        var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.1.2";
         VersionText.Text = state is null ? $"Settings {version}" : $"Settings {version} · Engine {state.CoreVersion}";
     }
 

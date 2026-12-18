@@ -1,0 +1,2 @@
+bbf0849f93d900994ed4907e826c2345f7beec86a63892078053b68530f9b01adbca04c19bc663c38d866de3bfe3821c095d0caeb91626539b984d65aa0a0b82
+{"app":"makhon","version":"9.9.9","x64":{"name":"Makhon-9.9.9-Setup.exe","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},"arm64":{"name":"Makhon-9.9.9-arm64-Setup.exe","size":4,"sha256":"88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589"}}

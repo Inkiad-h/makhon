@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Makhon.Settings.Models;
@@ -26,6 +27,24 @@ public sealed partial class MainViewModel : ObservableObject
         Load();
         ThemeIndex = Appearance.Load();
         _themeReady = true;
+        if (Packaged.IsPackaged) _ = SyncStartupTaskAsync();
+    }
+
+    // ---- start with Windows (Store package only) --------------------------------------------
+
+    public const string LaunchAtLoginNormal = "Makhon runs quietly in the background from sign-in.";
+
+    [ObservableProperty] public partial string LaunchAtLoginDescription { get; set; } = LaunchAtLoginNormal;
+
+    /// <summary>In the Store package the switch drives the package's startup task. Once
+    /// Windows Settings has turned the task off, only Windows Settings can turn it back on.</summary>
+    private async Task SyncStartupTaskAsync()
+    {
+        var (on, blocked) = await Packaged.SetStartupAsync(LaunchAtLogin);
+        LaunchAtLoginDescription = blocked
+            ? "Turned off in Windows Settings > Apps > Startup. Turn Makhon on there to start it at sign-in."
+            : LaunchAtLoginNormal;
+        if (on != LaunchAtLogin) LaunchAtLogin = on;
     }
 
     // ---- appearance (this window only; not part of settings.json) ---------------------------
@@ -41,6 +60,102 @@ public sealed partial class MainViewModel : ObservableObject
         Appearance.Save(value);
         if (App.Window is { } window) Appearance.Apply(window, value);
     }
+
+    // ---- updates ----------------------------------------------------------------------------
+
+    private static readonly string[] UpdateKeys = ["off", "notify", "auto"];
+
+    public string[] UpdateChoices { get; } = Updates.CanInstall
+        ? ["Off", "Tell me", "Install automatically"]
+        : ["Off", "Tell me"];
+
+    public string UpdateHeader { get; } = $"Makhon {Updates.Version}";
+
+    public string UpdateChoiceText { get; } = Updates.CanInstall
+        ? "Off means Makhon never goes online by itself. Otherwise it asks GitHub once a day, and installs while you're away from the PC."
+        : "Off means Makhon never goes online by itself. Otherwise it asks GitHub once a day.";
+
+    [ObservableProperty] public partial int UpdatesIndex { get; set; }
+    [ObservableProperty] public partial string UpdateText { get; set; } = "";
+    [ObservableProperty] public partial string UpdateAction { get; set; } = "Check for updates";
+    [ObservableProperty] public partial bool UpdateBusy { get; set; }
+    /// <summary>A newer version is on offer.</summary>
+    [ObservableProperty] public partial bool UpdateOffered { get; set; }
+
+    /// <summary>When the last check found this is the newest version (Unix time); 0 if it didn't.</summary>
+    [ObservableProperty] public partial long UpToDateAt { get; set; }
+    public string UpToDateText { get; } = $"You have the latest version, {Updates.Version}.";
+
+    /// <summary>Show the offer to turn on automatic updates: until it is answered, or the
+    /// choice is made in Settings.</summary>
+    [ObservableProperty] public partial bool OfferAutoUpdates { get; set; }
+
+    public string OfferAutoUpdatesText { get; } = "Automatic updates are off, so Makhon never goes online by itself. If you turn them on, it connects only to GitHub, once a day, to "
+        + (Updates.CanInstall ? "check for a new version and download it." : "check for a new version.")
+        + " You can change this any time in Settings.";
+
+    public void AnswerOffer(bool turnOn)
+    {
+        _store.Current.UpdatesAsked = true;
+        OfferAutoUpdates = false;
+        if (turnOn) UpdatesIndex = UpdateChoices.Length - 1;
+        Save();
+    }
+
+    private string _updateVersion = "";
+
+    private int UpdateIndexOf(string? key) => Math.Min(IndexOf(UpdateKeys, key), UpdateChoices.Length - 1);
+
+    public void RefreshUpdate()
+    {
+        var u = Updates.Read();
+        UpdateBusy = Updates.Busy;
+        UpdateOffered = !UpdateBusy && Updates.IsNewer(u.Version);
+        _updateVersion = u.Version;
+        UpdateAction = !UpdateOffered ? "Check for updates"
+            : Updates.CanInstall ? $"Update to {u.Version}"
+            : $"Get {u.Version}";
+        UpdateText = DescribeUpdate(u);
+        // While it checks again, keep what the last check found.
+        if (!UpdateBusy) UpToDateAt = u.Status == "current" ? u.CheckedAt : 0;
+    }
+
+    private string DescribeUpdate(UpdateModel u)
+    {
+        if (UpdateBusy)
+            return u.Status switch
+            {
+                "downloading" => $"Downloading {u.Version}: {u.Progress}%",
+                "installing" => $"Installing {u.Version}. This window closes and comes back.",
+                _ => "Checking GitHub\u2026",
+            };
+        if (u.Status == "failed" && u.Error.Length > 0) return u.Error;
+        if (UpdateOffered)
+            return Updates.CanInstall
+                ? $"Makhon {u.Version} is available. Updating closes Makhon for a few seconds and keeps all your settings."
+                : $"Makhon {u.Version} is available. Download it and unzip it over this copy; your settings are stored elsewhere and stay.";
+        if (u.Status == "updated" && u.Version == Updates.Version) return $"Updated from {u.From}. Your settings were kept.";
+        if (u.Status is not ("current" or "updated")) return "Not checked for updates yet.";
+        var at = DateTimeOffset.FromUnixTimeSeconds(u.CheckedAt).LocalDateTime;
+        return $"Last checked {(at.Date == DateTime.Today ? "today" : at.ToString("d MMMM"))} at {at:t}.";
+    }
+
+    /// <summary>The button: check, or get the version on offer. Returns a page to open, if any.</summary>
+    public Uri? RunUpdate()
+    {
+        if (UpdateOffered && !Updates.CanInstall) return Updates.PageFor(_updateVersion);
+        if (UpdateOffered)
+        {
+            _store.SaveNow();
+            if (!Updates.Run("install", "--reopen")) UpdateText = "Couldn't start the update.";
+            else UpdateBusy = true;
+        }
+        else if (!Updates.Run("check")) UpdateText = "Couldn't start the check.";
+        else UpdateBusy = true;
+        return null;
+    }
+
+    public Uri UpdatePage() => Updates.PageFor(_updateVersion);
 
     // ---- backup -----------------------------------------------------------------------------
 
@@ -150,6 +265,8 @@ public sealed partial class MainViewModel : ObservableObject
         Enabled = s.Enabled;
         LaunchAtLogin = s.LaunchAtLogin;
         ShowTrayIcon = s.ShowTrayIcon;
+        UpdatesIndex = UpdateIndexOf(s.Updates);
+        OfferAutoUpdates = !s.UpdatesAsked && UpdatesIndex == 0 && !Packaged.IsPackaged;
         PauseHotkey = s.PauseHotkey;
         ToggleAppHotkey = s.ToggleAppHotkey;
         NextFeelHotkey = s.NextFeelHotkey;
@@ -187,8 +304,10 @@ public sealed partial class MainViewModel : ObservableObject
     // Properties that aren't saved into settings.json.
     private static readonly HashSet<string> StatusProps =
     [
-        nameof(CoreRunning), nameof(ConflictText), nameof(StatsText), nameof(ThemeIndex),
+        nameof(CoreRunning), nameof(ConflictText), nameof(UpdateText), nameof(UpdateAction), nameof(UpdateBusy),
+        nameof(UpdateOffered), nameof(UpToDateAt), nameof(OfferAutoUpdates), nameof(StatsText), nameof(ThemeIndex),
         nameof(PauseHotkeyTaken), nameof(ToggleAppHotkeyTaken), nameof(NextFeelHotkeyTaken),
+        nameof(LaunchAtLoginDescription),
     ];
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
@@ -214,6 +333,10 @@ public sealed partial class MainViewModel : ObservableObject
             _applyingPreset = true;
             FeelIndex = MatchingPreset();
             _applyingPreset = false;
+        }
+        else if (e.PropertyName == nameof(LaunchAtLogin) && Packaged.IsPackaged)
+        {
+            _ = SyncStartupTaskAsync();
         }
         Save();
     }
@@ -241,6 +364,13 @@ public sealed partial class MainViewModel : ObservableObject
         s.PauseHotkey = PauseHotkey ?? "";
         s.ToggleAppHotkey = ToggleAppHotkey ?? "";
         s.NextFeelHotkey = NextFeelHotkey ?? "";
+        // An unzipped copy offers fewer choices: don't overwrite "auto" just because it isn't one.
+        if (UpdateIndexOf(s.Updates) != UpdatesIndex)
+        {
+            s.Updates = UpdateKeys[Math.Clamp(UpdatesIndex, 0, UpdateKeys.Length - 1)];
+            s.UpdatesAsked = true;
+            OfferAutoUpdates = false;
+        }
         s.Keys.Precise = PreciseKeys ?? "";
         s.Keys.Fast = FastKeys ?? "";
         s.Keys.Sideways = SidewaysKeys ?? "";
@@ -286,6 +416,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void RefreshStatus()
     {
+        RefreshUpdate();
         CoreRunning = Core.IsRunning;
         var conflicts = Core.Conflicts();
         ConflictText = conflicts.Count == 0
@@ -337,9 +468,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     internal void SaveDevices()
     {
+        var old = _store.Current.Devices;
         _store.Current.Devices = Devices
             .Where(d => !d.Enabled || Math.Abs(d.Distance - 100) > 0.5)
-            .Select(d => new DeviceRuleModel { Id = d.Id, Name = d.Name, Enabled = d.Enabled, Distance = Math.Round(d.Distance) })
+            .Select(d => new DeviceRuleModel { Id = d.Id, Name = d.Name, Enabled = d.Enabled, Distance = Math.Round(d.Distance), Extra = old.FirstOrDefault(r => r.Id == d.Id)?.Extra })
             .ToList();
         _store.ScheduleSave();
     }
@@ -404,6 +536,7 @@ public sealed partial class AppItem : ObservableObject
 {
     private MainViewModel? _vm;
     private JsonObject _otherOverrides = new();
+    private Dictionary<string, JsonElement>? _extra;
 
     public string Exe { get; private init; } = "";
     public string Name { get; private init; } = "";
@@ -442,6 +575,7 @@ public sealed partial class AppItem : ObservableObject
         item._otherOverrides.Remove("sidewaysOutput");
         item._otherOverrides.Remove("distance");
         item._otherOverrides.Remove("glideMs");
+        item._extra = m.Extra;
         item._vm = vm;
         return item;
     }
@@ -453,7 +587,7 @@ public sealed partial class AppItem : ObservableObject
         if (SidewaysIndex > 0) o["sidewaysOutput"] = MainViewModel.SidewaysOutputKeys[SidewaysIndex];
         if (OwnDistance) o["distance"] = Math.Round(Distance);
         if (OwnGlide) o["glideMs"] = Math.Round(GlideMs);
-        return new AppRuleModel { Exe = Exe, Name = Name, Enabled = Enabled, Overrides = o };
+        return new AppRuleModel { Exe = Exe, Name = Name, Enabled = Enabled, Overrides = o, Extra = _extra };
     }
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)

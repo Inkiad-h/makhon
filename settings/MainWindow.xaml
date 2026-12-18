@@ -89,6 +89,20 @@
                         Severity="Warning"
                         Title="Another scroll smoother is running"
                         Message="{x:Bind VM.ConflictText, Mode=OneWay}" />
+                    <InfoBar
+                        IsOpen="{x:Bind VM.OfferAutoUpdates, Mode=OneWay}"
+                        IsClosable="False"
+                        Severity="Informational"
+                        Title="Keep Makhon up to date automatically?"
+                        Message="{x:Bind VM.OfferAutoUpdatesText}">
+                        <InfoBar.Content>
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,14">
+                                <Button Content="Turn on" MinWidth="96" Style="{StaticResource AccentButtonStyle}" Click="AutoUpdatesOn_Click" />
+                                <Button Content="Not now" MinWidth="96" Click="AutoUpdatesNotNow_Click" />
+                                <HyperlinkButton Content="Privacy policy" NavigateUri="{x:Bind PrivacyPolicy}" />
+                            </StackPanel>
+                        </InfoBar.Content>
+                    </InfoBar>
                 </StackPanel>
                 <Frame x:Name="ContentFrame" Grid.Row="1" />
             </Grid>

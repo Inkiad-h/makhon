@@ -70,11 +70,31 @@ it the first time. Click **More info → Run anyway**. Each release lists SHA-25
 `SHA256SUMS.txt`, so you can check your download with
 `Get-FileHash Makhon-<version>-Setup.exe`.
 
+### Updates
+
+**Settings → Updates** has a **Check for updates** button, and a switch for checking by itself.
+The switch is off until you change it, and Makhon asks once, the first time you open it:
+
+- **Off**: Makhon only goes online when you press the button.
+- **Tell me**: it asks GitHub once a day and tells you about a new version.
+- **Install automatically**: it also downloads the new version and installs it once you've been
+  away from the PC for a few minutes, with nothing in fullscreen.
+
+An update keeps all your settings. Makhon backs them up first (the last five backups are in
+`%LOCALAPPDATA%\Makhon\backups`), and if the new version doesn't start properly or the update is
+interrupted, it puts the old version back. Only updates signed with Makhon's own key are
+installed.
+
+The zip version tells you about a new version but never changes its own folder. The Microsoft
+Store version is updated by the Store. Makhon 0.1.1 and older can't update themselves, so
+install the next version by hand.
+
 ### Privacy
 
-Makhon never connects to the internet: no telemetry, no analytics, no update check. It
-watches the mouse wheel only, and has no keyboard hook. See [SECURITY.md](SECURITY.md) for
-exactly what it reads and writes.
+No telemetry, no analytics, no account. Makhon stays offline unless you check for updates or
+turn on automatic updates; then it only downloads from its GitHub releases page. It watches the
+mouse wheel only, and has no keyboard hook. See [SECURITY.md](SECURITY.md) for exactly what it
+reads and writes.
 
 ## Using it
 
@@ -190,7 +210,8 @@ cargo run -p makhon-probe --release
 | `core/` | The engine, `makhon.exe` (Rust, Win32 via `windows-sys`) |
 | `settings/` | The settings window, `Makhon.Settings.exe` (C#, WinUI 3, Native AOT) |
 | `tools/probe/` | End-to-end timing probe |
-| `installer/` | The Inno Setup script for `Makhon-<version>-Setup.exe` |
+| `installer/` | The Inno Setup script for `Makhon-<version>-Setup.exe`, and its window (`window.iss`) |
+| `store/` | The Microsoft Store package and listing (`build-store.ps1`; see `store/README.md`) |
 | `.github/` | CI, release workflow, issue and pull request templates |
 | `assets/` | Icon sources (`make-icons.ps1`) |
 | `docs/ENGINE.md` | How the engine works and why |

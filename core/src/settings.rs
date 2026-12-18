@@ -86,6 +86,9 @@ pub struct Profile {
     /// Distance multiplier while the fast keys (`keys.fast`) are held.
     pub fast_factor: f64,
     pub output: Output,
+    /// Fields from a newer version, kept as they are.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 /// What the keys held during a wheel notch ask for.
@@ -121,6 +124,7 @@ impl Default for Profile {
             fast_enabled: true,
             fast_factor: 4.0,
             output: Output::Auto,
+            extra: Map::new(),
         }
     }
 }
@@ -287,6 +291,9 @@ pub struct Keys {
     pub precise: String,
     pub fast: String,
     pub sideways: String,
+    /// Fields from a newer version, kept as they are.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 impl Default for Keys {
@@ -297,6 +304,7 @@ impl Default for Keys {
             precise: "Alt".into(),
             fast: "Win".into(),
             sideways: "Shift".into(),
+            extra: Map::new(),
         }
     }
 }
@@ -330,6 +338,9 @@ pub struct Behavior {
     pub auto_off_fullscreen: bool,
     /// Smooth high-resolution / free-spinning wheels too.
     pub smooth_high_res_wheels: bool,
+    /// Fields from a newer version, kept as they are.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 impl Default for Behavior {
@@ -339,6 +350,7 @@ impl Default for Behavior {
             on_leave_window: LeavePolicy::Stop,
             auto_off_fullscreen: true,
             smooth_high_res_wheels: true,
+            extra: Map::new(),
         }
     }
 }
@@ -352,6 +364,9 @@ pub struct DeviceRule {
     pub enabled: bool,
     /// Distance multiplier for this device, % (100 = unchanged).
     pub distance: f64,
+    /// Fields from a newer version, kept as they are.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 impl Default for DeviceRule {
@@ -361,6 +376,7 @@ impl Default for DeviceRule {
             name: String::new(),
             enabled: true,
             distance: 100.0,
+            extra: Map::new(),
         }
     }
 }
@@ -374,6 +390,9 @@ pub struct AppRule {
     pub enabled: bool,
     /// Profile fields that differ from the main profile.
     pub overrides: Map<String, Value>,
+    /// Fields from a newer version, kept as they are.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 impl Default for AppRule {
@@ -383,6 +402,7 @@ impl Default for AppRule {
             name: String::new(),
             enabled: true,
             overrides: Map::new(),
+            extra: Map::new(),
         }
     }
 }
@@ -400,6 +420,9 @@ pub struct Settings {
     pub toggle_app_hotkey: String,
     /// Switch Snappy -> Balanced -> Glide (-> the custom feel, if there is one).
     pub next_feel_hotkey: String,
+    /// Updates from GitHub: "off" (the default: never goes online), "notify" or "auto".
+    /// Anything else counts as off; a string, so an unknown word can't spoil the file.
+    pub updates: String,
     pub keys: Keys,
     pub profile: Profile,
     pub behavior: Behavior,
@@ -408,6 +431,9 @@ pub struct Settings {
     /// The custom feel, kept aside while the feel shortcut steps through the presets.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_feel: Option<Map<String, Value>>,
+    /// Fields from a newer version, kept as they are.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 impl Settings {
@@ -471,12 +497,14 @@ impl Default for Settings {
             pause_hotkey: String::new(),
             toggle_app_hotkey: String::new(),
             next_feel_hotkey: String::new(),
+            updates: "off".into(),
             keys: Keys::default(),
             profile: Profile::default(),
             behavior: Behavior::default(),
             devices: Vec::new(),
             apps: Vec::new(),
             custom_feel: None,
+            extra: Map::new(),
         }
     }
 }
@@ -696,7 +724,8 @@ pub fn try_read() -> Option<Settings> {
 }
 
 /// Startup load: a missing file gives defaults; a file that is still unreadable after a
-/// few retries is kept aside as settings.json.broken (never silently overwritten).
+/// few retries is kept aside as settings.json.broken (never silently overwritten), and every
+/// part of it that still makes sense is used.
 pub fn load() -> Settings {
     let path = settings_path();
     if !path.exists() {
@@ -710,10 +739,53 @@ pub fn load() -> Settings {
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
     let _ = std::fs::rename(&path, path.with_extension("json.broken"));
-    let s = Settings::default();
+    let s = salvage(&text);
     save(&s);
     s
+}
+
+/// Everything usable from a settings file with something wrong in it: one bad value costs that
+/// value, not the whole file.
+fn salvage(text: &str) -> Settings {
+    let Ok(Value::Object(found)) = serde_json::from_str::<Value>(text) else {
+        return Settings::default();
+    };
+    let with = |base: &Map<String, Value>, name: &str, value: &Value| {
+        let mut m = base.clone();
+        m.insert(name.into(), value.clone());
+        serde_json::from_value::<Settings>(Value::Object(m.clone()))
+            .is_ok()
+            .then_some(m)
+    };
+    let mut good = Map::new();
+    for (name, value) in found {
+        if let Some(m) = with(&good, &name, &value) {
+            good = m;
+            continue;
+        }
+        // Go one level down: the fields of "profile", the entries of "apps".
+        match value {
+            Value::Object(fields) => {
+                let mut part = Map::new();
+                for (k, v) in fields {
+                    let mut next = part.clone();
+                    next.insert(k, v);
+                    if with(&good, &name, &Value::Object(next.clone())).is_some() {
+                        part = next;
+                    }
+                }
+                good.insert(name, Value::Object(part));
+            }
+            Value::Array(mut entries) => {
+                entries.retain(|e| with(&good, &name, &Value::Array(vec![e.clone()])).is_some());
+                good.insert(name, Value::Array(entries));
+            }
+            _ => {}
+        }
+    }
+    serde_json::from_value(Value::Object(good)).unwrap_or_default()
 }
 
 /// Write atomically (temp file + rename) so readers never see half a file.
@@ -761,6 +833,40 @@ mod tests {
     fn empty_json_gives_defaults() {
         let s: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(s, Settings::default());
+    }
+
+    #[test]
+    fn fields_from_a_newer_version_survive() {
+        let text = r#"{ "future": { "a": 1 }, "profile": { "glideMs": 300, "wobble": true },
+            "keys": { "zoom": "Ctrl" }, "behavior": { "x": [1] },
+            "devices": [{ "id": "m", "dpi": 800 }], "apps": [{ "exe": "a.exe", "tag": "t" }] }"#;
+        let s: Settings = serde_json::from_str(text).unwrap();
+        let v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["future"]["a"], 1);
+        assert_eq!(v["profile"]["wobble"], true);
+        assert_eq!(v["profile"]["glideMs"], 300.0);
+        assert_eq!(v["keys"]["zoom"], "Ctrl");
+        assert_eq!(v["behavior"]["x"][0], 1);
+        assert_eq!(v["devices"][0]["dpi"], 800);
+        assert_eq!(v["apps"][0]["tag"], "t");
+        assert_eq!(v["updates"], "off", "never online unless asked");
+    }
+
+    #[test]
+    fn one_bad_value_costs_only_that_value() {
+        let s = salvage(
+            r#"{ "launchAtLogin": false, "pauseHotkey": 7,
+                 "profile": { "distance": 140, "curve": "zigzag", "momentum": true },
+                 "apps": [{ "exe": "a.exe", "enabled": false }, { "exe": 5 }, { "exe": "b.exe" }] }"#,
+        );
+        assert!(!s.launch_at_login);
+        assert_eq!(s.pause_hotkey, "");
+        assert_eq!(s.profile.distance, 140.0);
+        assert!(s.profile.momentum);
+        assert_eq!(s.profile.curve, CurveKind::Spring);
+        let apps: Vec<&str> = s.apps.iter().map(|a| a.exe.as_str()).collect();
+        assert_eq!(apps, ["a.exe", "b.exe"]);
+        assert_eq!(salvage("not json"), Settings::default());
     }
 
     #[test]

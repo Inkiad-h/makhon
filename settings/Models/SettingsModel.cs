@@ -57,6 +57,8 @@ public sealed class DeviceRuleModel
     public string Name { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public double Distance { get; set; } = 100;
+
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 public sealed class AppRuleModel
@@ -65,6 +67,8 @@ public sealed class AppRuleModel
     public string Name { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public JsonObject Overrides { get; set; } = new();
+
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 public sealed class SettingsModel
@@ -76,6 +80,10 @@ public sealed class SettingsModel
     public string PauseHotkey { get; set; } = "";
     public string ToggleAppHotkey { get; set; } = "";
     public string NextFeelHotkey { get; set; } = "";
+    /// <summary>"off" (never goes online), "notify" or "auto".</summary>
+    public string Updates { get; set; } = "off";
+    /// <summary>The offer to turn on automatic updates has been answered.</summary>
+    public bool UpdatesAsked { get; set; }
     public KeysModel Keys { get; set; } = new();
     public ProfileModel Profile { get; set; } = new();
     public BehaviorModel Behavior { get; set; } = new();
@@ -112,6 +120,17 @@ public sealed class StateModel
     public JsonObject? Stats { get; set; }
 }
 
+/// <summary>update.json, written by `makhon.exe --update` (core/src/update.rs).</summary>
+public sealed class UpdateModel
+{
+    public string Status { get; set; } = "";
+    public string Version { get; set; } = "";
+    public string From { get; set; } = "";
+    public int Progress { get; set; }
+    public string Error { get; set; } = "";
+    public long CheckedAt { get; set; }
+}
+
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     WriteIndented = true,
@@ -120,4 +139,5 @@ public sealed class StateModel
     NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 [JsonSerializable(typeof(SettingsModel))]
 [JsonSerializable(typeof(StateModel))]
+[JsonSerializable(typeof(UpdateModel))]
 internal partial class MakhonJson : JsonSerializerContext;
